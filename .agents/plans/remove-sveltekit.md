@@ -10,6 +10,13 @@ in the Web Inspector), to be made on the macOS build of the release
 workflow. The implementation log's last entry has what was verified and
 where.**
 
+**Branch closed 2026-11-25** (owner's go, `git branch-cleanup`): content
+verified present in `main` at `b8ada82` (none of the removed SvelteKit files,
+dependencies or config reappeared; `tests/frontend-shell.test.mjs` passed
+60/60 there), then `remove-sveltekit` (last published tip `769d5a8`, an
+ancestor of `main` on both remotes) was deleted locally and from `origin`
+and `github`, and its absence was verified on all three.
+
 - Approval: the owner answered "go with your rec" when the recommendation was
   to remove SvelteKit and keep Svelte 5 and Vite. The owner then set the
   standing direction "do everything in the most correct manner possible,

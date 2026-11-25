@@ -364,21 +364,16 @@ Machine-specific facts (host paths, tool quirks, the E2E venue) live in
        `vela-windows` artifacts (`gh run download 43921694491 --repo
        roethlar/vela`), check them, install the 1.0.67 package on
        `continuum`, and tag `v1.0.67` when satisfied.
-  - QUEUED FOR 1.0.68, held off `main` on purpose: the owner, verifying
-    the 1.0.67 builds (2026-11-16): "for the next rev, the "EXPERIMENTAL"
+  - LANDED in 1.0.68 (seen in `main`'s `src/lib/Settings.svelte`,
+    2026-11-25): the owner's 2026-11-16 fix request, "the "EXPERIMENTAL"
     tag in settings next to Video player is incorrect. the experimental
-    feature was the embedded player, not the setting." Fixed on the LOCAL
-    branch `next` (not pushed; its worktree was removed 2026-11-17, the
-    branch kept; its change is on `main` by `git cherry`), commit `793021e`: the heading's badge is gone, the
-    "Vela's window (experimental)" choice keeps the word, a guard holds
-    both (red-proved); `npm run check` (738) and the build pass. It is kept
-    off `main` so that `main` stays exactly the 1.0.67 the owner is
-    verifying, and tagging `main` stays safe. To land it once `v1.0.67` is
-    tagged (or at once, if the owner decides the fix goes into this
-    release instead): merge `next` into `main`, bump to 1.0.68, write the
-    notes (changes since 1.0.67 if 1.0.67 was published), run the usual
-    checks, push, and a run by hand of the release workflow for the
-    owner's builds.
+    feature was the embedded player, not the setting." The heading has no
+    badge; the "Vela's window (experimental)" choice keeps the word, so the
+    fix that commit `793021e` on the local branch `next` carried (another
+    machine, never pushed) is in `main`. What `next` holds now is
+    UNVERIFIED: the owner, 2026-11-25, thinks it is "about the ios version
+    spike tests and code" but is "not 100% sure". Inspect the branch on
+    its machine before treating it as either.
   - NOT verified by anyone: this version running on macOS or Windows (CI
     compiles it there, nothing more), and everything that takes eyes.
 - THE FRONT END IS PLAIN SVELTE 5 AND VITE SINCE 2026-11-16 (`dee0f8b`;
@@ -777,7 +772,8 @@ Machine-specific facts (host paths, tool quirks, the E2E venue) live in
 - `.agents/plans/library-sort-direction.md` (landed at `c0d1412`, 1.0.59)
 - `.agents/plans/v1-release-readiness.md` (published-release evidence)
 - `.agents/plans/remove-sveltekit.md` (landed 2026-11-16 at `dee0f8b`, Vela
-  1.0.66; the owner's visual checks on the Mac are open)
+  1.0.66; branch deleted everywhere 2026-11-25; the owner's visual checks on
+  the Mac are open)
 - `.agents/plans/macos-airplay-sync.md` (implemented for 1.0.61; packaged
   physical acceptance pending)
 - `README.md`, `RELEASE_NOTES.md`, `ISSUES.md`
