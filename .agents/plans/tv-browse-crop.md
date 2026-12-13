@@ -11,7 +11,8 @@ before implementation. Verification, merge and branch deletion are pending.
    show. Keep each real copy available through episode playback.
 2. Open the show's episodes from Plex's All episodes card. Only a real
    selected episode can be played or modified.
-3. Explain which bars Automatic can remove. Preserve the full picture.
+3. Make external Automatic wait for usable playback on a paused start.
+   Explain which bars Automatic can remove. Preserve the full picture.
    Whether the owner wants a separate way to fill a wider screen by
    discarding picture is open. A crop failure on the original file has
    not been established. Do not add zoom, stretch, change the default,
@@ -102,6 +103,24 @@ x=160 in a generated 1280 × 540 file from both zero and two seconds in,
 and cropped a 1280 × 720 file to 1280 × 544 at y=88. It left a full
 960 × 540 frame alone. These files used software decoding. The original
 stream, hardware path and rendered window have not been tested.
+
+A separate failure reproduced in the same player with the same side bars.
+Starting paused at zero through the five-second delay led to “Got empty
+crop data.” After unpausing and playing for seven seconds the crop was
+still empty. The manual binding then cropped to 960 × 540 at x=160.
+Pausing about a second into playback did not reproduce the failure.
+There is no evidence the captured play started paused.
+
+Fix the single automatic trigger in `src-tauri/resources/mpv-scripts/vela-autocrop.lua`.
+It currently spends the only attempt on a wall-clock timer from file-loaded,
+even when playback has yet to advance. Arm after playback starts or
+restarts, defer during pause or initial buffering and give playback a
+settling interval once it can advance. Keep the configurable delay,
+fresh and resumed behavior, and at most one automatic attempt per file.
+A manual crop, including a crop subsequently undone, cancels pending work.
+Clear both waiting and timer state at file boundaries. Preserve the load
+marker and the unmodified upstream script. No repeated detection or
+changes to embedded playback.
 
 In `src/lib/Settings.svelte`, replace the promise that Automatic crops
 every video with what happens at playback start. Explain that detection
