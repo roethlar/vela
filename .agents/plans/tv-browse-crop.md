@@ -56,7 +56,7 @@ to None and GUIDs to an empty list. The children request also omits
 
 ## 2. All episodes
 
-The captured card has a Plex badge. It opens generic item detail and
+The [Plex seasons XML example](https://www.plexopedia.com/plex-media-server/api/library/tvshows-seasons/) shows this shortcut without type or ratingKey. The captured card has a Plex badge. It opens generic item detail and
 Play fails with “no reachable playable copy”. A Plex Directory with
 an allLeaves key and no type or ratingKey becomes a generic directory
 whose key is a path. `App.svelte` sends it to generic detail.
@@ -94,12 +94,14 @@ The 1337 × 595 capture has roughly 140 black pixels on each side of a
 Filling that width without stretching would lose about 21% of its height.
 The pixel geometry alone cannot show whether the borders are encoded.
 
-The installed `vela-crop.lua` matched the repo script. On 2026-12-13,
-headless mpv 0.41 with software decoding, Automatic and a one-second
-delay cropped a generated 1280 × 540 file to 960 × 540 at x=160 and
-a 1280 × 720 file to 1280 × 544 at y=88. The full 960 × 540 frame
-was left whole. This isolates the script. It does not exercise the
-Windows embedded renderer, hardware decoding or the reported stream.
+The owner identified external mpv, Automatic. On 2026-12-13 both
+installed scripts matched the repo copies. Using the automatic arguments
+from `player/launch.rs` with the default five-second delay, headless
+mpv 0.41 loaded the companion script, detected the 960 × 540 picture at
+x=160 in a generated 1280 × 540 file from both zero and two seconds in,
+and cropped a 1280 × 720 file to 1280 × 544 at y=88. It left a full
+960 × 540 frame alone. These files used software decoding. The original
+stream, hardware path and rendered window have not been tested.
 
 In `src/lib/Settings.svelte`, replace the promise that Automatic crops
 every video with what happens at playback start. Explain that detection
