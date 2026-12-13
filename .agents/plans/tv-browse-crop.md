@@ -13,10 +13,9 @@ before implementation. Verification, merge and branch deletion are pending.
    selected episode can be played or modified.
 3. Make external Automatic wait for usable playback on a paused start.
    Explain which bars Automatic can remove. Preserve the full picture.
-   Whether the owner wants a separate way to fill a wider screen by
-   discarding picture is open. A crop failure on the original file has
-   not been established. Do not add zoom, stretch, change the default,
-   or relax the embedded HDR restriction on this evidence.
+   The owner confirmed on 2026-12-13 that only encoded bars should
+   be removed. Leave window padding, aspect ratio, defaults and HDR
+   protections alone. The original clip has not been verified.
 
 No changes to top-level title matching, server selection, persistence,
 or the Apple ports. The captures show the UI, not server responses or
