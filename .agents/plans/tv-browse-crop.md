@@ -1,0 +1,118 @@
+# TV browsing and black bars in Vela 1.0.68
+
+## Scope and status
+
+Draft, 2026-12-13. Branch `fix/tv-browse-crop` from `8964fc8`. The owner
+requested implementation after at least 90% agreement with Claude Fable
+5.2 at xhigh in openreview. Require agreement on every material change
+before implementation. Verification, merge and branch deletion are pending.
+
+1. Combine matching seasons from different servers when browsing a merged
+   show. Keep each real copy available through episode playback.
+2. Open the show's episodes from Plex's All episodes card. Only a real
+   selected episode can be played or modified.
+3. Explain which bars Automatic can remove. Preserve the full picture.
+   Whether the owner wants a separate way to fill a wider screen by
+   discarding picture is open. A crop failure on the original file has
+   not been established. Do not add zoom, stretch, change the default,
+   or relax the embedded HDR restriction on this evidence.
+
+No changes to top-level title matching, server selection, persistence,
+or the Apple ports. The captures show the UI, not server responses or
+source video frames. The Plex shortcut shape and the origin of the
+black bars below are inferences.
+
+## 1. Matching seasons
+
+In the combined TV view the same show has seven Jellyfin seasons followed
+by a Plex shortcut and seven Plex seasons. This order matches the sort
+of indexed rows before missing indices in `commands.rs`. In
+`src-tauri/src/plex_library.rs`, `PlexDir` loses the season number
+and nested Guid entries. The conversion to `PlexVideo` sets the index
+to None and GUIDs to an empty list. The children request also omits
+`includeGuids`. Jellyfin retains IndexNumber and ProviderIds.
+
+* Request GUIDs for Plex children. Preserve season indices (including
+  Specials at zero) and provider IDs through Directory conversion and
+  the existing source normalization. Missing or invalid numbers supply
+  no coordinate. Never parse titles to recover numbers. Keep show and
+  other directory identities unchanged.
+* Apply the identity rules in `playback-source-policy.md` section 3
+  inside the already merged parent only. In `dedup_hierarchy_children`,
+  process real children in stable order independent of network timing.
+  Match compatible provider IDs first. Reject conflicting values for
+  the same provider, repeated sources in a group and wrong child types.
+  When comparable IDs are missing, allow a complete season number or
+  season and episode pair only for an unambiguous match across sources.
+  A number alone cannot draw a third copy into either of two conflicting
+  groups. Never merge two versions from one source. Preserve distinct
+  rows when uncertain.
+* Keep each backing's own parent chain and watch data. When
+  `rank_backings` selects a face, use its parent keys too and retain
+  the hierarchy canonical ID instead of recomputing a title/year key.
+  Keep ambiguous siblings independently addressable. Preserve the
+  existing override, detail and playback selection rules. Use the same
+  merged children path for season browsing and next-episode selection.
+
+## 2. All episodes
+
+The captured card has a Plex badge. It opens generic item detail and
+Play fails with “no reachable playable copy”. A Plex Directory with
+an allLeaves key and no type or ratingKey becomes a generic directory
+whose key is a path. `App.svelte` sends it to generic detail.
+`source/plex.rs` requires numeric item IDs. Keep that validation.
+
+* At the Plex children boundary recognize the allLeaves route belonging
+  to the requested numeric show, independent of display language. Give
+  the row an explicit non-playable type and an internal identity. Never
+  follow a server-supplied URL. Keep the row in raw page accounting so
+  it cannot truncate or shift the remaining seasons. Exclude it from
+  real child matching and continuation. Expose it once per open show
+  even when multiple Plex copies supply it. A regular season, including
+  season zero, remains a season.
+* Route that action in `App.svelte` from the current show crumb with its
+  actual key, canonical ID and backings. Keep it out of item detail,
+  Play, watched-state and playlist menus. Reuse `SeasonDetail.svelte`
+  in a distinct all-episodes mode. Leave ordinary season navigation
+  and single-episode fallback alone.
+* Page the show's real seasons and each season's real episodes through
+  `get_children` using that parent's own metadata. This keeps the
+  source filter, merged copies and version choices and avoids a second
+  server-specific episode aggregator. Traverse in season order, one
+  parent at a time, publishing episodes progressively. Respect page
+  counts, stop on non-advancing pages, discard late results after
+  navigation and show partial failures even when some episodes loaded.
+  Distinguish repeated episode numbers with season and episode labels.
+  Show a clear empty state. Select the first episode and route actions
+  through the actual selection. Preserve the show breadcrumb, links
+  to real seasons, and Back to the original grid.
+
+## 3. Cropping
+
+The 1337 × 595 capture has roughly 140 black pixels on each side of a
+1057 × 595 picture. This fits a 16:9 frame shown in a wider window.
+Filling that width without stretching would lose about 21% of its height.
+The pixel geometry alone cannot show whether the borders are encoded.
+
+The installed `vela-crop.lua` matched the repo script. On 2026-12-13,
+headless mpv 0.41 with software decoding, Automatic and a one-second
+delay cropped a generated 1280 × 540 file to 960 × 540 at x=160 and
+a 1280 × 720 file to 1280 × 544 at y=88. The full 960 × 540 frame
+was left whole. This isolates the script. It does not exercise the
+Windows embedded renderer, hardware decoding or the reported stream.
+
+In `src/lib/Settings.svelte`, replace the promise that Automatic crops
+every video with what happens at playback start. Explain that detection
+looks for borders encoded in the video and a differently shaped window
+can still have empty space. Retain the Manual control, HDR explanation
+and warning. If the original has encoded bars that remain, isolate that
+failure in the actual player before changing the detector.
+
+## Verification and closeout
+
+Use the verification entry points in `.agents/repo-guidance.md` for both
+sides of the app. Design guards alongside each implementation, demonstrate
+each failure with the regression present and restore from the fixed commit.
+Record the actual platform coverage and remaining physical checks.
+Use one commit with records and a cross-family code review per fix.
+Follow `.agents/playbooks/git.md` for integration and cleanup.
