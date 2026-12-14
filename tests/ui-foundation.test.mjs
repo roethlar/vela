@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { stripTypeScriptTypes } from "node:module";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -321,9 +322,61 @@ test("merged hierarchy coordinates travel through browse and season pagination",
   assert.match(page, /canonicalId: here\.canonicalId/);
   assert.match(page, /mediaType: here\.mediaType/);
   assert.match(page, /backing: request\.backing/);
-  assert.match(season, /backing: seedItem\.backing/);
-  assert.match(season, /canonicalId: seedItem\.canonicalId/);
-  assert.match(season, /mediaType: seedItem\.mediaType/);
+  assert.match(season, /backing: parent\?\.backing/);
+  assert.match(season, /canonicalId: parent\?\.canonicalId/);
+  assert.match(season, /mediaType: "season"/);
+});
+
+test("episode Info in the open list selects in place, retaining every season copy", () => {
+  const app = sources.get("src/App.svelte");
+  const season = sources.get("src/lib/SeasonDetail.svelte");
+  assert.match(season, /onMenu\(ev, e, \(\) => \(selKey = e\.ratingKey\)\)/);
+  assert.match(app, /onMenu=\{\(event, episode, select\) => openMenu\(event, episode, false, select\)\}/);
+  assert.match(app, /menu = \{[^}]*\bselectEpisode,/);
+  const handler = /  function openInfo\([\s\S]*?\n  \}/.exec(app)[0];
+  const run = new Function("menu", "item", [
+    "let navEpoch = 0, detailStatus; function closeMenu() { menu = null; }",
+    stripTypeScriptTypes(handler),
+    "openInfo(item);",
+  ].join("\n"));
+  const item = { mediaType: "episode", ratingKey: "b:3" };
+  let selected = false;
+  run({ item, selectEpisode() { selected = true; } }, item);
+  assert.equal(selected, true);
+});
+
+test("episode Info requests parent seasons and selects a re-ranked copy", async () => {
+  const season = sources.get("src/lib/SeasonDetail.svelte");
+  const parent = /  function hierarchyParent\([\s\S]*?\n  \}/.exec(season)[0];
+  const effect = /  \$effect\(\(\) => \{[\s\S]*?\n  \}\);/.exec(season)[0];
+  const list = new Function("seed", "seasonKey", "initialSelKey", "invoke", [
+    "let gen = 0, episodes = [], selKey, loadingList, listError;",
+    "const PAGE = 60, $effect = fn => fn();",
+    stripTypeScriptTypes(parent + "\n" + effect),
+    "return () => ({ episodes, selKey, listError });",
+  ].join("\n"));
+  const backing = ["a", "b"].map((sourceId) => ({
+    sourceId, ratingKey: sourceId + ":1", parentRatingKey: sourceId + ":season",
+  }));
+  const seed = { mediaType: "episode", ratingKey: "b:1", backing, canonicalId: "episode:1" };
+  const rows = [{ ...seed, ratingKey: "a:1" }, { ratingKey: "a:2" }];
+  const requests = [];
+  const invoke = async (command, args) => { requests.push({ command, ...args }); return rows; };
+  const read = list(seed, "b:season", "b:1", invoke);
+  await Promise.resolve();
+  assert.equal(requests[0].command, "get_children");
+  assert.equal(requests[0].mediaType, "season");
+  assert.deepEqual(requests[0].backing.map((b) => b.ratingKey), ["a:season", "b:season"]);
+  assert.match(requests[0].canonicalId, /^season:/);
+  assert.deepEqual(read().episodes, rows);
+  assert.equal(read().selKey, "a:1");
+  list({ ...seed, backing: undefined }, "b:season", "b:1", invoke);
+  assert.equal(requests[1].backing, undefined, "filtered listings stay single-source");
+  assert.equal(requests[1].ratingKey, "b:season");
+  const original = { mediaType: "season", backing: requests[0].backing, canonicalId: "season:1" };
+  list(original, "a:season", null, invoke);
+  assert.equal(requests[2].backing, original.backing);
+  assert.equal(requests[2].canonicalId, original.canonicalId);
 });
 
 test("multi-server Plex linking pauses for an explicit credential-free server choice", () => {

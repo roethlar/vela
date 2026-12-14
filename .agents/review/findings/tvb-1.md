@@ -26,7 +26,11 @@ and this finding record.
 
 ## Guard proof
 
-Pending. Exercise the Info handler and the actual season pagination request.
+node --test tests/ui-foundation.test.mjs passed 12/12. Svelte diagnostics
+passed. With a mock Tauri transport, the mounted Svelte component requested
+both parent seasons, selected a different face, displayed two servers on
+the first row, selected the single-source second row through the Info
+callback and played that episode. Inject regressions after committing.
 
 ## Coder dispute
 

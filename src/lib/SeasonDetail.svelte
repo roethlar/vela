@@ -40,7 +40,7 @@
     sourceNameOf: (id: string) => string;
     sourceKindOf: (id: string) => string;
     onPlay: (item: Item, intent?: PlayIntent) => void;
-    onMenu: (e: MouseEvent, item: Item) => void;
+    onMenu: (e: MouseEvent, item: Item, select: () => void) => void;
     // Heading navigation (owner playtest 2026-07-08): the show title links to
     // the show's seasons drill; the season title links to the full season
     // page when this page isn't already listing it (single-episode mode).
@@ -76,6 +76,11 @@
       return;
     }
     selKey = initSel;
+    // Info from outside the season gives us an episode. Only the parent
+    // keys of its copies are valid targets for a merged children request.
+    const parent = seedItem.mediaType === "episode"
+      ? (seedItem.backing?.length ? hierarchyParent(seedItem, false, "") : null)
+      : seedItem;
     (async () => {
       // Load every page (idv-4a): a long season must list past PAGE. The
       // accumulator keeps this loop free of reactive reads; each pass
@@ -85,15 +90,21 @@
         for (;;) {
           const page = await invoke<Item[]>("get_children", {
             ratingKey: key,
-            backing: seedItem.backing,
-            canonicalId: seedItem.canonicalId,
-            mediaType: seedItem.mediaType,
+            backing: parent?.backing,
+            canonicalId: parent?.canonicalId,
+            mediaType: "season",
             start: acc.length,
             size: PAGE,
           });
           if (g !== gen) return;
           if (acc.length === 0 && initSel === null && page.length > 0) {
             selKey = page[0].ratingKey;
+          } else if (initSel !== null) {
+            // Ranking may now display a different copy of the seed episode.
+            const match = page.find((ep) =>
+              ep.ratingKey === initSel || ep.backing?.some((b) => b.ratingKey === initSel)
+            );
+            if (match) selKey = match.ratingKey;
           }
           acc.push(...page);
           episodes = [...acc];
@@ -312,7 +323,7 @@
             class="eprow"
             class:selected={e.ratingKey === selKey}
             onclick={() => (selKey = e.ratingKey)}
-            oncontextmenu={(ev) => onMenu(ev, e)}
+            oncontextmenu={(ev) => onMenu(ev, e, () => (selKey = e.ratingKey))}
             aria-current={e.ratingKey === selKey}
           >
             <div class="epthumb">

@@ -2429,7 +2429,7 @@
   }
 
   // Right-click context menu for per-item actions.
-  let menu = $state<{ x: number; y: number; item: Item; hero: boolean } | null>(null);
+  let menu = $state<{ x: number; y: number; item: Item; hero: boolean; selectEpisode?: () => void } | null>(null);
   let addMenuOpen = $state(false);
   let versionMenuOpen = $state(false);
   let addMenuLoading = $state(false);
@@ -2437,7 +2437,7 @@
   let addMenuStatus = $state<{ text: string; failed: boolean } | null>(null);
   let addMenuAttempt = 0;
 
-  function openMenu(e: MouseEvent, item: Item, hero = false) {
+  function openMenu(e: MouseEvent, item: Item, hero = false, selectEpisode?: () => void) {
     e.preventDefault();
     sectionMenu = null; // only one context menu at a time (codex code review r1, finding 4)
     addMenuAttempt++;
@@ -2453,6 +2453,7 @@
       y: Math.max(8, Math.min(e.clientY, window.innerHeight - 420)),
       item,
       hero,
+      selectEpisode,
     };
   }
 
@@ -2912,7 +2913,14 @@
   function openInfo(item: Item) {
     navEpoch++; // opening the detail surface is navigation (see navEpoch)
     detailStatus = null; // a new detail supersedes what the last one was saying
+    const selectEpisode = menu?.item.ratingKey === item.ratingKey ? menu.selectEpisode : undefined;
     closeMenu();
+    // An episode's own copies can be a subset of the open season's copies.
+    // Keep the loaded list, even for an episode available on just one server.
+    if (selectEpisode) {
+      selectEpisode();
+      return;
+    }
     if (item.mediaType === "season") {
       detailView = { kind: "season", seasonKey: detailKeyOf(item), seed: item };
     } else if (item.mediaType === "episode") {
@@ -3508,7 +3516,7 @@
           {sourceNameOf}
           {sourceKindOf}
           onPlay={play}
-          onMenu={openMenu}
+          onMenu={(event, episode, select) => openMenu(event, episode, false, select)}
           onShow={(show) => open(show)}
           onSeason={(key, seed, sel) => {
             navEpoch++; // swapping the open detail surface is navigation
