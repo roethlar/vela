@@ -3497,6 +3497,8 @@
           seed={detailView.seed}
           initialSelKey={detailView.initialSelKey}
           {posterSrc}
+          {sourceNameOf}
+          {sourceKindOf}
           onPlay={play}
           onMenu={openMenu}
           onShow={(show) => open(show)}

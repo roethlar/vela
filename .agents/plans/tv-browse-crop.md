@@ -226,3 +226,7 @@ Follow `.agents/playbooks/git.md` for integration and cleanup.
   On Windows, 79 tests filtered by `plex_` and seven by `hierarchy_`
   passed using the library suite with a Common Controls v6 manifest.
   Regression injections and external code review pending.
+- 2026-12-14. Episode availability on the season page uses each row's
+  own copies, including a singleton. The selected detail shows server
+  names independent of metadata loading. The 15 server-identity checks
+  and Svelte diagnostics passed locally. No live server used.

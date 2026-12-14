@@ -4,6 +4,7 @@
 // plain strings. Plan: .agents/plans/server-identity-sidebar.md.
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { stripTypeScriptTypes } from "node:module";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -66,6 +67,41 @@ const pageMarkup = markup(page);
 const playlistsView = read("src/lib/PlaylistsView.svelte");
 const serverPlaylistView = read("src/lib/ServerPlaylistView.svelte");
 const serverName = read("src/lib/ServerName.svelte");
+const season = read("src/lib/SeasonDetail.svelte");
+
+test("each episode lists only its own servers, once per server even for matching names and kinds", () => {
+  const helper = /  function episodeSources\([\s\S]*?\n  \}/.exec(season);
+  assert.ok(helper, "the episode source lookup must exist");
+  const a = { id: "a", name: "altiera", kind: "plex" };
+  const b = { id: "b", name: "altiera", kind: "jellyfin" };
+  const c = { id: "c", name: "other", kind: "plex" };
+  const servers = [a, b, c];
+  const sources = new Function("sourceNameOf", "sourceKindOf",
+    `${stripTypeScriptTypes(helper[0])}\nreturn episodeSources;`,
+  )(
+    (id) => servers.find((s) => s.id === id)?.name ?? "",
+    (id) => servers.find((s) => s.id === id)?.kind ?? "",
+  );
+  const shared = { sourceId: "a", backing: ["a", "b", "a", "c"].map((sourceId) => ({ sourceId })) };
+  assert.deepEqual(sources(shared), [a, b, c]);
+  assert.deepEqual(sources({ sourceId: "c", backing: [{ sourceId: "b" }] }), [b]);
+  assert.deepEqual(sources({ sourceId: "b" }), [b]);
+  assert.deepEqual(sources({ sourceId: "c", backing: [] }), [c]);
+  assert.deepEqual(sources({ ratingKey: "a:42" }), [a]);
+  assert.deepEqual(sources({ sourceId: "removed" }), []);
+});
+
+test("the episode list labels each mark and the detail panel names the selected episode's servers", () => {
+  assert.match(pageMarkup, /<SeasonDetail\s[\s\S]*?\{sourceNameOf\}\s+\{sourceKindOf\}/);
+  const body = markup(season);
+  const row = /\{#each episodes as e [\s\S]*?\{#each episodeSources\(e\) as source \(source\.id\)\}([\s\S]*?)\{\/each\}/.exec(body);
+  assert.ok(row, "each episode row must draw its own marks");
+  assert.match(row[1], /label = serverLabel\(source\.name, source\.kind\)/);
+  assert.match(row[1], /aria-label=\{label\} title=\{label\}/);
+  assert.match(row[1], /<ServerLogo kind=\{source\.kind\}/);
+  assert.match(body, /\{#if selected\}\s*\{@const sources = episodeSources\(selected\)\}/);
+  assert.match(body, /\{#if sources\.length\}[\s\S]*?\{#each sources as source \(source\.id\)\}\s*<span[^>]*>\s*<ServerName name=\{source\.name\} kind=\{source\.kind\}/);
+});
 
 const group = (sourceId, sourceKind, available, titles) => ({
   sourceId,

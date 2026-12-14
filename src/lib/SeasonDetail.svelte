@@ -2,7 +2,10 @@
   import { invoke } from "@tauri-apps/api/core";
   import EmptyState from "$lib/EmptyState.svelte";
   import Icon from "$lib/Icon.svelte";
+  import ServerLogo from "$lib/ServerLogo.svelte";
+  import ServerName from "$lib/ServerName.svelte";
   import { imageReveal } from "$lib/imageReveal";
+  import { serverLabel } from "$lib/serverPlaylists";
   import { detailKeyOf, type Detail, type Item, type PersonRef, type PlayIntent } from "$lib/types";
 
   // The shared episode info page (binding UX ruling): ONE page per season —
@@ -22,6 +25,8 @@
     seed,
     initialSelKey,
     posterSrc,
+    sourceNameOf,
+    sourceKindOf,
     onPlay,
     onMenu,
     onShow,
@@ -32,6 +37,8 @@
     seed: Item;
     initialSelKey?: string;
     posterSrc: (p: string) => string;
+    sourceNameOf: (id: string) => string;
+    sourceKindOf: (id: string) => string;
     onPlay: (item: Item, intent?: PlayIntent) => void;
     onMenu: (e: MouseEvent, item: Item) => void;
     // Heading navigation (owner playtest 2026-07-08): the show title links to
@@ -234,6 +241,17 @@
     return parent && parent.ratingKey !== seasonKey ? parent : null;
   });
 
+  // A server can have the season without having every episode in it.
+  function episodeSources(episode: Item) {
+    const ids = episode.backing?.length
+      ? episode.backing.map((copy) => copy.sourceId)
+      : [episode.sourceId ?? episode.ratingKey.split(":", 1)[0]];
+    return [...new Set(ids)].flatMap((id) => {
+      const name = sourceNameOf(id);
+      return name ? [{ id, name, kind: sourceKindOf(id) }] : [];
+    });
+  }
+
   function epTag(e: Item): string {
     return e.index != null ? `E${e.index}` : "";
   }
@@ -320,6 +338,12 @@
               <span class="epsub">
                 {#if e.durationMs}{runtimeLabel(e.durationMs)}{/if}
                 {#if e.played === true && pct === null}<span class="watchedmark" title="Watched"><Icon name="check" size={11} stroke={2.75} /><span class="sr-only">Watched</span></span>{/if}
+                  {#each episodeSources(e) as source (source.id)}
+                    {@const label = serverLabel(source.name, source.kind)}
+                    <span class="sourcemark" role="img" aria-label={label} title={label}>
+                      <ServerLogo kind={source.kind} size={14} />
+                    </span>
+                  {/each}
               </span>
             </div>
           </button>
@@ -333,6 +357,7 @@
     </div>
     <div class="panel">
       {#if selected}
+        {@const sources = episodeSources(selected)}
         <div class="stillwrap">
           <div class="still noart" aria-hidden="true">{selected.title}</div>
           {#if panelStillUrl}
@@ -357,6 +382,16 @@
           {#if detail?.rating != null}<span class="metric" title="Rating"><Icon name="star" size={13} /><span class="sr-only">Rating: </span>{detail.rating.toFixed(1)}</span>{/if}
           {#if selected.played === true && panelPct === null}<span class="chip watched"><Icon name="check" size={12} stroke={2.5} /> Watched</span>{/if}
         </div>
+        {#if sources.length}
+          <div class="metarow sources">
+            <span class="credlabel">Sources</span>
+            {#each sources as source (source.id)}
+              <span class="sourcename" title={serverLabel(source.name, source.kind)}>
+                <ServerName name={source.name} kind={source.kind} size={15} />
+              </span>
+            {/each}
+          </div>
+        {/if}
         <div class="playactions">
           <button class="primary playwide" onclick={() => onPlay(selected!, "resume")}>
             <Icon name="play" size={16} />
@@ -555,14 +590,19 @@
   }
   .epsub {
     display: inline-flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 0.35rem;
     font-size: 0.8rem;
     color: var(--text-muted);
   }
+  .sourcemark,
+  .watchedmark {
+    display: inline-flex;
+    flex: none;
+  }
   .watchedmark {
     color: var(--accent);
-    display: inline-flex;
   }
   .listnote {
     padding: 0.5rem;
@@ -617,6 +657,15 @@
     gap: 0.7rem;
     color: var(--text-2);
     margin-bottom: 0.7rem;
+  }
+  .sources {
+    font-size: 0.92rem;
+    row-gap: 0.35rem;
+  }
+  .sourcename {
+    display: inline-flex;
+    max-width: 100%;
+    min-width: 0;
   }
   .metric {
     display: inline-flex;
