@@ -2890,6 +2890,38 @@ mod tests {
     }
 
     #[test]
+    fn plex_season_directories_keep_numbers_and_normalized_ids() {
+        let rows: crate::plex_library::ItemsContainer = serde_xml_rs::from_str(
+            r#"<MediaContainer>
+                <Directory key="1" type="season" index="0" title="Extras" parentRatingKey="7">
+                    <Guid id="TVDB://107?lang=en"/><Guid id="tmdb://207"/>
+                </Directory>
+                <Directory key="2" type="season" index="3" title="Season 10"/>
+                <Directory key="3" type="season" index="-1" title="Season 4"/>
+                <Directory key="4" type="season" title="Season 5"/>
+                <Directory key="5" type="show" index="3" title="Series">
+                    <Guid id="tvdb://7"/>
+                </Directory>
+            </MediaContainer>"#,
+        )
+        .unwrap();
+        let lib = PlexLibrary::new("tok".into(), "cid".into());
+        let src = PlexSource::new("plexA", "Plex", lib.clone());
+        let items = rows
+            .directories
+            .into_iter()
+            .map(|row| src.to_item(&lib, row.into()))
+            .collect::<Vec<_>>();
+        assert_eq!(items[0].parent_rating_key.as_deref(), Some("plexA:7"));
+        assert_eq!(items[0].provider_ids, ["tvdb:107", "tmdb:207"]);
+        assert_eq!(
+            items.iter().map(|item| item.index).collect::<Vec<_>>(),
+            [Some(0), Some(3), None, None, None]
+        );
+        assert!(items[4].provider_ids.is_empty());
+    }
+
+    #[test]
     fn to_item_namespaces_parent_and_grandparent_keys() {
         let src = PlexSource::new(
             "plexA",

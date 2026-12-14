@@ -2211,6 +2211,8 @@ fn rank_backings(
         if let Some(face) = backing.first() {
             group.rating_key = face.rating_key.clone();
             group.source_id = face.source_id.clone();
+            group.parent_rating_key = face.parent_rating_key.clone();
+            group.grandparent_rating_key = face.grandparent_rating_key.clone();
         }
         // Watched-state actions can't route to a local-family face (those
         // sources have no watch state); point them at the first server
@@ -3125,7 +3127,8 @@ mod merge_tests {
             "show:one",
             "season",
         );
-        assert_eq!(groups.len(), 2);
+        // Neither cut is a stronger match for the third copy.
+        assert_eq!(groups.len(), 3);
         assert!(groups.iter().all(|group| {
             let backings = group.backing.as_ref().unwrap();
             let mut sources = backings
@@ -3136,6 +3139,53 @@ mod merge_tests {
             sources.dedup();
             sources.len() == backings.len()
         }));
+    }
+
+    #[test]
+    fn hierarchy_number_fallback_respects_conflicts_and_routing() {
+        let mut a = episode("plex", "one", Some(2), Some(1));
+        let mut b = episode("jf", "two", Some(2), Some(1));
+        let mut c = episode("emby", "three", Some(2), Some(1));
+        a.provider_ids = vec!["tvdb:1".into()];
+        b.provider_ids = vec!["tmdb:2".into()];
+        b.summary = Some("Rich".into());
+        c.provider_ids = vec!["tvdb:3".into()];
+        for rows in [vec![a.clone(), b.clone(), c.clone()], vec![c, b.clone(), a.clone()]] {
+            assert_eq!(dedup_hierarchy_children(rows, "parent", "season").len(), 3);
+        }
+        let merged = dedup_hierarchy_children(vec![a.clone(), b.clone()], "parent", "season");
+        assert_eq!(merged.len(), 1);
+        let ranked = rank_backings(merged, &kinds(), &Default::default());
+        assert_eq!(ranked[0].rating_key, "plex:one");
+        assert_eq!(ranked[0].parent_rating_key.as_deref(), Some("plex:season"));
+        assert_eq!(ranked[0].grandparent_rating_key.as_deref(), Some("plex:show"));
+
+        a.provider_ids.clear();
+        for row in [&mut a, &mut b] {
+            row.media_type = Some("season".into());
+            row.index = Some(0);
+            row.parent_index = None;
+        }
+        let groups = dedup_hierarchy_children(vec![a, b], "show", "show");
+        assert_eq!(groups.len(), 1);
+        assert_eq!(groups[0].backing.as_ref().unwrap().len(), 2);
+    }
+
+    #[test]
+    fn hierarchy_merges_provider_groups_without_losing_copies() {
+        let mut a = episode("plex", "a", Some(1), Some(1));
+        let mut b = episode("jf", "b", Some(1), Some(1));
+        let mut c = episode("emby", "c", Some(1), Some(1));
+        let d = episode("plex2", "d", Some(1), Some(1));
+        a.provider_ids = vec!["tvdb:1".into()];
+        b.provider_ids = vec!["tvdb:1".into(), "tmdb:3".into()];
+        c.provider_ids = vec!["tmdb:3".into()];
+        let rows = vec![a, b, c, d];
+        let forward = dedup_hierarchy_children(rows.clone(), "p", "season");
+        let backward = dedup_hierarchy_children(rows.into_iter().rev().collect(), "p", "season");
+        assert_eq!(forward.len(), 1);
+        assert_eq!(forward[0].backing.as_ref().unwrap().len(), 4);
+        assert_eq!(forward[0].backing, backward[0].backing);
     }
 
     #[test]
@@ -3249,21 +3299,26 @@ fn hierarchy_coordinate(item: &ItemDto, parent_media_type: &str) -> Option<(u32,
     }
 }
 
-fn hierarchy_items_match(left: &ItemDto, right: &ItemDto, parent_media_type: &str) -> bool {
-    if left.source_id == right.source_id {
-        return false;
+/// A shared number never resolves competing versions or contradictory
+/// provider evidence. Check the whole bucket, including every prior merge.
+fn compatible_children(items: &[ItemDto]) -> bool {
+    let mut sources = std::collections::HashSet::new();
+    let mut ids = HashMap::new();
+    for item in items {
+        if let Some(backings) = &item.backing {
+            for copy in backings {
+                if !sources.insert(&copy.source_id) {
+                    return false;
+                }
+            }
+        }
+        for (provider, id) in item.provider_ids.iter().filter_map(|id| id.split_once(':')) {
+            if ids.insert(provider, id).is_some_and(|prior| prior != id) {
+                return false;
+            }
+        }
     }
-    if !left.provider_ids.is_empty() || !right.provider_ids.is_empty() {
-        return !left.provider_ids.is_empty()
-            && !right.provider_ids.is_empty()
-            && left
-                .provider_ids
-                .iter()
-                .any(|id| right.provider_ids.contains(id));
-    }
-    hierarchy_coordinate(left, parent_media_type).is_some_and(|coordinate| {
-        hierarchy_coordinate(right, parent_media_type) == Some(coordinate)
-    })
+    true
 }
 
 fn hierarchy_canonical_id(
@@ -3289,10 +3344,10 @@ fn hierarchy_canonical_id(
 }
 
 fn merge_hierarchy_item(group: &mut ItemDto, item: ItemDto) {
-    let item_ref = crate::source::backing_ref_of(&item);
     let backing = group.backing.get_or_insert_with(Vec::new);
-    if !backing.contains(&item_ref) {
-        backing.push(item_ref.clone());
+    // Both sides can already represent several provider-matched copies.
+    if let Some(copies) = &item.backing {
+        backing.extend(copies.iter().cloned());
     }
 
     if watch_rank(item.played, item.view_offset_ms)
@@ -3323,11 +3378,7 @@ fn merge_hierarchy_item(group: &mut ItemDto, item: ItemDto) {
         }
         *group = item;
         group.provider_ids = provider_ids;
-        group.backing = keep_backing.map(|mut backings| {
-            backings.retain(|backing| *backing != item_ref);
-            backings.insert(0, item_ref);
-            backings
-        });
+        group.backing = keep_backing;
         if watch_rank(keep_played, keep_offset)
             > watch_rank(group.played, group.view_offset_ms)
         {
@@ -3345,27 +3396,70 @@ fn merge_hierarchy_item(group: &mut ItemDto, item: ItemDto) {
     }
 }
 
+fn collapse_children(mut candidates: Vec<ItemDto>) -> Vec<ItemDto> {
+    if candidates.len() < 2 || !compatible_children(&candidates) {
+        return candidates;
+    }
+    let mut group = candidates.remove(0);
+    for item in candidates {
+        merge_hierarchy_item(&mut group, item);
+    }
+    vec![group]
+}
+
 fn dedup_hierarchy_children(
-    items: Vec<ItemDto>,
+    mut items: Vec<ItemDto>,
     parent_canonical_id: &str,
     parent_media_type: &str,
 ) -> Vec<ItemDto> {
-    let mut groups: Vec<ItemDto> = Vec::new();
-    for item in items {
-        let hit = groups.iter().position(|group| {
-            group.backing.as_ref().is_none_or(|backings| {
-                backings
-                    .iter()
-                    .all(|backing| backing.source_id != item.source_id)
-            }) && hierarchy_items_match(group, &item, parent_media_type)
-        });
-        if let Some(index) = hit {
-            merge_hierarchy_item(&mut groups[index], item);
-        } else {
-            let mut group = item;
-            group.backing = Some(vec![crate::source::backing_ref_of(&group)]);
-            groups.push(group);
+    // JoinSet completion order must not decide a tied face or a match.
+    items.sort_by(|a, b| (&a.source_id, &a.rating_key).cmp(&(&b.source_id, &b.rating_key)));
+    let mut by_id: HashMap<String, Vec<usize>> = HashMap::new();
+    let mut groups = Vec::new();
+    let mut pending = Vec::new();
+    for mut item in items {
+        item.backing = Some(vec![crate::source::backing_ref_of(&item)]);
+        if !matches!(
+            (parent_media_type, item.media_type.as_deref()),
+            ("show", Some("season")) | ("season", Some("episode"))
+        ) {
+            groups.push(item);
+            continue;
         }
+        for id in &item.provider_ids {
+            by_id.entry(id.clone()).or_default().push(pending.len());
+        }
+        pending.push(Some(item));
+    }
+
+    // First gather connected provider identities. Only then consider
+    // coordinates, so a row without IDs cannot bridge incompatible groups.
+    let mut by_number = std::collections::BTreeMap::<_, Vec<ItemDto>>::new();
+    for root in 0..pending.len() {
+        let mut stack = vec![root];
+        let mut component = Vec::new();
+        while let Some(index) = stack.pop() {
+            let Some(item) = pending[index].take() else {
+                continue;
+            };
+            for id in &item.provider_ids {
+                if let Some(others) = by_id.remove(id) {
+                    stack.extend(others);
+                }
+            }
+            component.push(item);
+        }
+        component.sort_by(|a, b| a.source_id.cmp(&b.source_id));
+        for item in collapse_children(component) {
+            if let Some(number) = hierarchy_coordinate(&item, parent_media_type) {
+                by_number.entry(number).or_default().push(item);
+            } else {
+                groups.push(item);
+            }
+        }
+    }
+    for candidates in by_number.into_values() {
+        groups.extend(collapse_children(candidates));
     }
     for group in &mut groups {
         group.canonical_id = Some(hierarchy_canonical_id(

@@ -88,10 +88,23 @@ pub struct PlexDir {
     /// show-navigation target.
     #[serde(rename = "@parentRatingKey")]
     pub parent_rating_key: Option<String>,
+    // Some directories have nonnumeric or negative indices. A malformed
+    // season number must not invalidate its siblings or become Specials.
+    #[serde(rename = "@index")]
+    pub index: Option<String>,
+    #[serde(rename = "Guid", default)]
+    pub guids: Vec<PlexGuid>,
 }
 
 impl From<PlexDir> for PlexVideo {
     fn from(d: PlexDir) -> Self {
+        // Only season children participate in hierarchy matching here.
+        // Leave the identity of top-level show directories unchanged.
+        let (index, guids) = if d.media_type.as_deref() == Some("season") {
+            (d.index.and_then(|value| value.parse().ok()), d.guids)
+        } else {
+            (None, Vec::new())
+        };
         PlexVideo {
             key: d.key.clone(),
             rating_key: d.rating_key.unwrap_or(d.key),
@@ -110,13 +123,13 @@ impl From<PlexDir> for PlexVideo {
             media: vec![],
             year: d.year,
             media_type: d.media_type.or_else(|| Some("directory".to_string())),
-            index: None,
+            index,
             parent_index: None,
             grandparent_title: None,
             parent_title: None,
             parent_rating_key: d.parent_rating_key,
             grandparent_rating_key: None,
-            guids: vec![],
+            guids,
         }
     }
 }
@@ -1577,6 +1590,7 @@ impl PlexLibrary {
         let base_url = format!("{base}/library/metadata/{parent_rating_key}/children");
 
         let mut params = vec![
+            ("includeGuids".to_string(), "1".to_string()),
             ("X-Plex-Container-Start".to_string(), start.to_string()),
             ("X-Plex-Container-Size".to_string(), size.to_string()),
         ];
@@ -3138,6 +3152,20 @@ mod tests {
         assert_eq!(streams[1].display_title.as_deref(), Some("English (SRT)"));
     }
 
+    #[tokio::test]
+    async fn plex_children_request_provider_ids() {
+        let (port, request) = artwork_server(decision_http_response(
+            "200 OK",
+            r#"<MediaContainer size="0"/>"#,
+        ))
+        .await;
+        let lib = artwork_library(port);
+        lib.fetch_children("42", None, 0, 20).await.unwrap();
+        let url = captured_request_url(&request.await.unwrap());
+        assert_eq!(url.path(), "/library/metadata/42/children");
+        remove_single_pair(&mut owned_query_pairs(&url), "includeGuids", "1");
+    }
+
     #[test]
     fn plexdir_carries_added_and_last_viewed_into_video() {
         // Plex shows deserialize as Directory rows; the conversion must keep
@@ -3154,6 +3182,8 @@ mod tests {
             added_at: Some(1_700_000_000),
             last_viewed_at: Some(1_751_000_000),
             parent_rating_key: None,
+            index: None,
+            guids: vec![],
         };
         let v: PlexVideo = d.into();
         assert_eq!(v.added_at, Some(1_700_000_000));

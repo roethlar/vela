@@ -217,3 +217,12 @@ each failure with the regression present and restore from the fixed commit.
 Record the actual platform coverage and remaining physical checks.
 Use one commit with records and a cross-family code review per fix.
 Follow `.agents/playbooks/git.md` for integration and cleanup.
+
+## Implementation log
+
+- 2026-12-14. Plex season fields and merged hierarchy matching. Use
+  provider-connected groups, then unambiguous coordinates. A competing
+  cut must remain separate. Keep each copy's parents when ranking a face.
+  On Windows, 79 tests filtered by `plex_` and seven by `hierarchy_`
+  passed using the library suite with a Common Controls v6 manifest.
+  Regression injections and external code review pending.
