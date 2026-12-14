@@ -2726,8 +2726,14 @@ mod merge_tests {
         async fn search(&self, _q: &str) -> Result<Vec<ItemDto>, String> {
             Ok(vec![])
         }
-        async fn children(&self, _k: &str, _s: usize, _z: usize) -> Result<Vec<ItemDto>, String> {
-            Ok(vec![])
+        async fn children(
+            &self,
+            key: &str,
+            start: usize,
+            size: usize,
+        ) -> Result<Vec<ItemDto>, String> {
+            assert_eq!(key, "season");
+            Ok(self.items.iter().skip(start).take(size).cloned().collect())
         }
         async fn resolve_stream(
             &self,
@@ -3115,6 +3121,53 @@ mod merge_tests {
         episode.parent_rating_key = Some(format!("{source}:season"));
         episode.grandparent_rating_key = Some(format!("{source}:show"));
         episode
+    }
+
+    #[tokio::test]
+    async fn hierarchy_single_copy_pages_keep_source_errors_and_identity() {
+        let state = AppState::for_tests();
+        let rows = vec![
+            episode("fake", "a", Some(1), Some(2)),
+            episode("fake", "b", Some(1), Some(1)),
+            episode("fake", "c", Some(1), Some(3)),
+        ];
+        {
+            let mut registry = state.registry.lock().await;
+            registry.upsert(std::sync::Arc::new(FakeItems { items: rows }));
+            registry.upsert(std::sync::Arc::new(FailingSource));
+        }
+        let fetch = |source: &str| {
+            let copy = crate::source::backing_ref_of(&item("season", None, source));
+            let state = &state;
+            async move {
+                children_page(
+                    state,
+                    "old-face:season",
+                    vec![copy],
+                    Some("parent".into()),
+                    Some("season"),
+                    1,
+                    1,
+                )
+                .await
+            }
+        };
+        assert_eq!(fetch("down").await.unwrap_err(), "server offline");
+        let page = fetch("fake").await.unwrap();
+        assert_eq!(page.len(), 1);
+        assert_eq!(page[0].rating_key, "fake:b");
+        assert_eq!(
+            override_keys(&page[0]),
+            [config::child_override_key("episode", "fake:b")]
+        );
+        assert!(page[0].canonical_id.is_some());
+
+        let plain = children_page(&state, "fake:season", vec![], None, Some("season"), 1, 1)
+            .await
+            .unwrap();
+        assert_eq!(plain[0].rating_key, "fake:b");
+        assert!(plain[0].backing.is_none());
+        assert!(plain[0].canonical_id.is_none());
     }
 
     #[test]
@@ -3662,8 +3715,28 @@ pub async fn get_children(
     size: usize,
     state: State<'_, AppState>,
 ) -> Result<Vec<ItemDto>, String> {
+    children_page(
+        &state,
+        &rating_key,
+        backing.unwrap_or_default(),
+        canonical_id,
+        media_type.as_deref(),
+        start,
+        size,
+    )
+    .await
+}
+
+async fn children_page(
+    state: &AppState,
+    rating_key: &str,
+    mut backings: Vec<BackingRef>,
+    canonical_id: Option<String>,
+    media_type: Option<&str>,
+    start: usize,
+    size: usize,
+) -> Result<Vec<ItemDto>, String> {
     let size = clamp_page_size(size);
-    let mut backings = backing.unwrap_or_default();
     backings.sort_by(|left, right| {
         left.source_id
             .cmp(&right.source_id)
@@ -3672,16 +3745,13 @@ pub async fn get_children(
     backings.dedup_by(|left, right| {
         left.source_id == right.source_id && left.rating_key == right.rating_key
     });
-    if backings.len() > 1
-        || (backings.len() == 1 && canonical_id.is_some()
-            && matches!(media_type.as_deref(), Some("show" | "season")))
-    {
-        let parent_media_type = media_type.as_deref().unwrap_or("");
+    if backings.len() > 1 {
+        let parent_media_type = media_type.unwrap_or("");
         if !matches!(parent_media_type, "show" | "season") {
             return Err("merged children require a show or season parent".to_string());
         }
         let fingerprint =
-            merged_children_fingerprint(canonical_id.as_deref(), media_type.as_deref(), &backings);
+            merged_children_fingerprint(canonical_id.as_deref(), media_type, &backings);
         if start > 0 {
             let snapshot = state.merged_children_snapshot.lock().await;
             if let Some(snapshot) = snapshot
@@ -3708,7 +3778,7 @@ pub async fn get_children(
             )
         });
         let items = fetch_merged_children(
-            &state,
+            state,
             &backings,
             &parent_canonical_id,
             parent_media_type,
@@ -3721,8 +3791,24 @@ pub async fn get_children(
         });
         return Ok(page);
     }
-    let (src, raw) = state.registry.lock().await.route(&rating_key)?;
-    src.children(&raw, start, size).await
+    // One copy needs no fan-out, all-pages deadline or reordering. Route
+    // by the surviving parent and preserve the server's own errors.
+    let single = match (backings.as_slice(), canonical_id.as_deref(), media_type) {
+        ([copy], Some(parent), Some(kind @ ("show" | "season"))) => {
+            Some((copy.rating_key.as_str(), parent, kind))
+        }
+        _ => None,
+    };
+    let key = single.map_or(rating_key, |(key, _, _)| key);
+    let (src, raw) = state.registry.lock().await.route(key)?;
+    let mut page = src.children(&raw, start, size).await?;
+    if let Some((_, parent, kind)) = single {
+        for row in &mut page {
+            row.backing = Some(vec![crate::source::backing_ref_of(row)]);
+            row.canonical_id = Some(hierarchy_canonical_id(row, parent, kind));
+        }
+    }
+    Ok(page)
 }
 
 /// Full metadata for one item — the detail / "more info" surface. Routes by the

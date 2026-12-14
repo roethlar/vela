@@ -1,7 +1,7 @@
 # tvb-4 — Single-copy shows lose the server error and page boundary
 
 **Severity**: LOW — a reconnect prompt becomes a generic error, and slow shows can fail before the first page displays.
-**Status**: Open
+**Status**: In progress
 **Branch**: fix/tv-browse-crop
 **Commit**: Pending
 
@@ -24,7 +24,10 @@ src-tauri/src/commands.rs and this record.
 
 ## Guard proof
 
-Pending. Exercise a single-server error and a paged success.
+cargo +stable test --locked --lib hierarchy_ passed 10/10 with a
+test-only Common Controls manifest. Fake sources exercised the command
+implementation for an offline server, a surviving parent with a stale
+face key, an offset within an unsorted list, and a source-filtered page.
 
 ## Coder dispute
 
