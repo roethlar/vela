@@ -370,7 +370,7 @@ test("episode Info requests parent seasons and selects a re-ranked copy", async 
   assert.match(requests[0].canonicalId, /^season:/);
   assert.deepEqual(read().episodes, rows);
   assert.equal(read().selKey, "a:1");
-  list({ ...seed, backing: undefined }, "b:season", "b:1", invoke);
+  list({ ...seed, parentRatingKey: "b:season", backing: undefined }, "b:season", "b:1", invoke);
   assert.equal(requests[1].backing, undefined, "filtered listings stay single-source");
   assert.equal(requests[1].ratingKey, "b:season");
   const original = { mediaType: "season", backing: requests[0].backing, canonicalId: "season:1" };

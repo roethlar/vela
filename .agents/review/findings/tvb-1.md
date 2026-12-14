@@ -3,7 +3,7 @@
 **Severity**: MEDIUM — a routine context menu action can replace every sibling and source choice with one row.
 **Status**: In progress
 **Branch**: fix/tv-browse-crop
-**Commit**: Pending
+**Commit**: 680868b0c221d65c040294fc7cf3b7af4ef409f2
 
 ## Evidence
 
@@ -30,7 +30,7 @@ node --test tests/ui-foundation.test.mjs passed 12/12. Svelte diagnostics
 passed. With a mock Tauri transport, the mounted Svelte component requested
 both parent seasons, selected a different face, displayed two servers on
 the first row, selected the single-source second row through the Info
-callback and played that episode. Inject regressions after committing.
+callback and played that episode. The first single-source proof missed the parent key in the fixture. Added that key so a spurious merged request fails the test.
 
 ## Coder dispute
 
