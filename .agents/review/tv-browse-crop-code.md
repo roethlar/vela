@@ -23,3 +23,14 @@ Repository reads and pinned diff succeeded. No tests, no denials.
 Both candidates admitted as [tvb-3](findings/tvb-3.md) and
 [tvb-4](findings/tvb-4.md). No findings on source re-keying, explicit
 reconciliation or the intentional retirement of ambiguous child keys.
+
+## Result on the work branch
+
+All four admitted findings were independently accepted. Each linked
+record gives the exact pins, timestamp, capability proof, red and green
+outcomes and remaining limits. Credentials and the owner's original media
+were not required for these checks. The final code commit is 71d14cc,
+unchanged through the last review at f9f08fc. Target main was 8964fc8.
+The [plan](../plans/tv-browse-crop.md) records the local gate failures.
+No merge, deletion, PR or CI dispatch was authorized. Branch integration
+and cleanup remain open.

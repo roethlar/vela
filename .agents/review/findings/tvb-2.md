@@ -41,7 +41,7 @@ No live seasonless server fixture.
 
 ## Reviewer comments
 
-[Initial hunt](../tv-browse-crop-code.md), finding 2. Verification pending.
+[Initial hunt](../tv-browse-crop-code.md), finding 2.
 
 2026-12-14T07:25:14Z. Reviewer: Claude Code 2.1.346 / claude-fable-5-2 / xhigh / frontier.
 8964fc804ce513c95b09e0c71bf92ca2caa72a66..2d015c9ded3f53ce9cb2f46dfafe8486a067b229.

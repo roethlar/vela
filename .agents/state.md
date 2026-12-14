@@ -9,9 +9,14 @@ Machine-specific facts (host paths, tool quirks, the E2E venue) live in
 
 ## Now
 
-- 2026-12-13, Windows TV browsing and black-bar reports. The plan in
-  [tv-browse-crop](plans/tv-browse-crop.md) records the evidence, scope and
-  owner clarifications. Branch `fix/tv-browse-crop` from `8964fc8`. Claude Fable 5.2 at xhigh reached about 90% agreement. Local changes landed on the work branch. See the [review index](review/index.md) for follow-up fixes. Local checks only.
+- 2026-12-14. TV browsing and external mpv startup fixes are implemented
+  on `fix/tv-browse-crop` from main `8964fc8`. See the [plan and local
+  checks](plans/tv-browse-crop.md) and [review index](review/index.md).
+  Claude Fable 5.2 at xhigh reached about 90% agreement and verified
+  all four follow-up fixes. Code at `71d14cc` was locally tested.
+  The full Windows checks still have baseline failures. No CI dispatch
+  per owner. Keep the branch pending resolution of the verification
+  gaps and explicit authority to merge into main and delete the branch.
 
 - HANDOFF, 2026-11-17 ~18:20 EST. Branch `main`, head `d645615` (pushed to
   origin and github). Task in progress: the Linux AppImage starts on Wayland

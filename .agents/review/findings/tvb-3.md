@@ -40,7 +40,7 @@ No live server session.
 
 ## Reviewer comments
 
-[Choice hunt](../tv-browse-crop-code.md), finding 1. Verification pending.
+[Choice hunt](../tv-browse-crop-code.md), finding 1.
 
 2026-12-14T07:28:26Z. Reviewer: Claude Code 2.1.346 / claude-fable-5-2 / xhigh / frontier.
 8964fc804ce513c95b09e0c71bf92ca2caa72a66..3f3d28e04af79a386c2bec651953779cb1b99929.
