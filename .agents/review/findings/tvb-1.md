@@ -31,6 +31,9 @@ passed. With a mock Tauri transport, the mounted Svelte component requested
 both parent seasons, selected a different face, displayed two servers on
 the first row, selected the single-source second row through the Info
 callback and played that episode. The first single-source proof missed the parent key in the fixture. Added that key so a spurious merged request fails the test.
+At 095167d, separate mutations to callback dispatch, row wiring, parent
+mapping, selected backing, source filtering, canonical ID and type each
+failed the relevant episode Info test. Restored from the pin, 12/12 pass.
 
 ## Coder dispute
 
