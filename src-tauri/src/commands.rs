@@ -3249,6 +3249,32 @@ mod merge_tests {
     }
 
     #[test]
+    fn hierarchy_direct_episodes_match_by_typed_provider_only() {
+        let mut a = episode("plex", "a", Some(2), Some(0));
+        a.provider_ids = vec!["tvdb:1".into()];
+        let mut b = episode("jf", "b", Some(2), Some(0));
+        b.provider_ids = a.provider_ids.clone();
+        let mut season = episode("emby", "s", None, Some(2));
+        season.media_type = Some("season".into());
+        season.provider_ids = a.provider_ids.clone();
+        let group = |rows| dedup_hierarchy_children(rows, "parent", "show");
+
+        let merged = group(vec![a.clone(), b.clone(), season]);
+        assert_eq!(merged.len(), 2);
+        let ep = merged.iter().find(|g| episode_item(g)).unwrap();
+        assert_eq!(ep.backing.as_ref().unwrap().len(), 2);
+
+        let mut cut = a.clone();
+        cut.rating_key = "plex:cut".into();
+        assert_eq!(group(vec![a.clone(), b.clone(), cut]).len(), 3);
+        a.provider_ids.push("tmdb:1".into());
+        b.provider_ids.push("tmdb:2".into());
+        assert_eq!(group(vec![a.clone(), b.clone()]).len(), 2);
+        b.provider_ids.clear();
+        assert_eq!(group(vec![a, b]).len(), 2);
+    }
+
+    #[test]
     fn hierarchy_merges_provider_groups_without_losing_copies() {
         let mut a = episode("plex", "a", Some(1), Some(1));
         let mut b = episode("jf", "b", Some(1), Some(1));
@@ -3491,20 +3517,26 @@ fn dedup_hierarchy_children(
 ) -> Vec<ItemDto> {
     // JoinSet completion order must not decide a tied face or a match.
     items.sort_by(|a, b| (&a.source_id, &a.rating_key).cmp(&(&b.source_id, &b.rating_key)));
-    let mut by_id: HashMap<String, Vec<usize>> = HashMap::new();
+    // A show can return seasons and direct episodes. Their IDs can
+    // overlap, and only seasons have a usable coordinate under a show.
+    let typed_id = |item: &ItemDto, id: &str| (item.media_type.clone(), id.to_owned());
+    let mut by_id = HashMap::<_, Vec<usize>>::new();
     let mut groups = Vec::new();
     let mut pending = Vec::new();
     for mut item in items {
         item.backing = Some(vec![crate::source::backing_ref_of(&item)]);
         if !matches!(
             (parent_media_type, item.media_type.as_deref()),
-            ("show", Some("season")) | ("season", Some("episode"))
+            ("show", Some("season" | "episode")) | ("season", Some("episode"))
         ) {
             groups.push(item);
             continue;
         }
         for id in &item.provider_ids {
-            by_id.entry(id.clone()).or_default().push(pending.len());
+            by_id
+                .entry(typed_id(&item, id))
+                .or_default()
+                .push(pending.len());
         }
         pending.push(Some(item));
     }
@@ -3520,7 +3552,7 @@ fn dedup_hierarchy_children(
                 continue;
             };
             for id in &item.provider_ids {
-                if let Some(others) = by_id.remove(id) {
+                if let Some(others) = by_id.remove(&typed_id(&item, id)) {
                     stack.extend(others);
                 }
             }

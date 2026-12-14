@@ -1,7 +1,7 @@
 # tvb-2 — Duplicate episodes on shows with no season level
 
 **Severity**: LOW — affected servers can still list an episode twice despite identical provider IDs.
-**Status**: Open
+**Status**: In progress
 **Branch**: fix/tv-browse-crop
 **Commit**: Pending
 
@@ -23,8 +23,9 @@ src-tauri/src/commands.rs and this finding record.
 
 ## Guard proof
 
-Pending. Check shared IDs, type collisions, conflicts, repeated sources
-and missing IDs under a show.
+cargo +stable test --locked --lib hierarchy_ passed 9/9 using a test-only
+Common Controls manifest. The direct-episode test covers shared IDs,
+type collisions, conflicts, repeated sources and missing IDs under a show.
 
 ## Coder dispute
 
