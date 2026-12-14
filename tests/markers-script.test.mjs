@@ -74,6 +74,13 @@ function runScript(lua, policy) {
 for (const lua of LUAS) {
   const skip = !installed(lua) && `${lua} is not installed`;
 
+  test(`${lua}: external autocrop waits for playback and respects a manual crop`, { skip }, () => {
+    const fixture = path.join(repoRoot, 'tests/fixtures/autocrop-trigger.lua');
+    const trigger = path.join(repoRoot, 'src-tauri/resources/mpv-scripts/vela-autocrop.lua');
+    const run = spawnSync(lua, [fixture, trigger], { encoding: 'utf8' });
+    assert.equal(run.status, 0, run.stderr);
+  });
+
   test(`${lua}: a play paused inside a marker shows its button once the OSD has a size`, { skip }, () => {
     const seen = runScript(lua, 'button');
     assert.equal(seen.before, '', 'nothing is shown while the OSD has no size');

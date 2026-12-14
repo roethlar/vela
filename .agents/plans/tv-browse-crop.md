@@ -230,3 +230,10 @@ Follow `.agents/playbooks/git.md` for integration and cleanup.
   own copies, including a singleton. The selected detail shows server
   names independent of metadata loading. The 15 server-identity checks
   and Svelte diagnostics passed locally. No live server used.
+- 2026-12-14. External Automatic waits out pause and idle startup.
+  Real mpv 0.41, headless, default delay, installed upstream script
+  with the changed companion. Paused through seven seconds and HTTP
+  starved for nine seconds both now cropped to 960 × 540 at x=160.
+  Resumed, full-frame and letterboxed clips behaved as expected.
+  The Lua fixture passed inside mpv. No standalone LuaJIT or Lua 5.2.
+  The original episode and a hardware-backed window remain unverified.

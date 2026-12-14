@@ -1003,7 +1003,7 @@
 
     <section>
       <h3>Black-bar cropping<InfoTip label="Black-bar cropping">
-        <span class="tipline">Loads mpv's bundled <code>autocrop.lua</code> to remove black bars. <b>Manual</b> only crops when you press <code>Shift+C</code> during playback. <b>Automatic</b> crops every video on its own. In Vela's window, cropping is done by Vela's own script (the Crop button or <code>Shift+C</code>) and does not crop HDR video.</span>
+        <span class="tipline">Looks for black bars encoded in the video. If the window has a different shape, empty space can remain around the picture. <b>Manual</b> checks when you press <code>Shift+C</code>. <b>Automatic</b> checks once after playback starts. In Vela's window, you can also use the Crop button. Vela's window does not crop HDR video.</span>
       </InfoTip></h3>
       <div class="form">
         <div class="field">
@@ -1011,7 +1011,7 @@
           <select id="mpv-autocrop" aria-busy={!advancedSetting.confirmed.known} bind:value={advanced.autocrop} onchange={(e) => changeDraft(advancedDraft, "autocrop", e.currentTarget.value as AutocropMode, saveMpvAdvanced)}>
             <option value="off">Off</option>
             <option value="manual">Manual — press Shift+C to crop</option>
-            <option value="auto">Automatic — crop every video</option>
+            <option value="auto">Automatic — check when playback starts</option>
           </select>
           {#if advanced.autocrop === "auto"}
             <p class="warn small">
