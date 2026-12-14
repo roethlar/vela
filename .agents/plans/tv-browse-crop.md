@@ -246,3 +246,10 @@ Follow `.agents/playbooks/git.md` for integration and cleanup.
   and same-source ambiguity. The six episode UI mutations (deduplication,
   backing, fallback, row, selection and labeling) each failed the right
   guard. Restored server identity suite 15/15.
+- 2026-12-14. Persist explicit choices under each actual episode copy,
+  retain the unavailable-source error, and let Play Version choose a
+  survivor. Re-key choices with their source. Eight hierarchy checks
+  and the re-key guard passed, as did all 41 focused frontend tests
+  (transcoding UI, server identity, UI foundation) and Svelte diagnostics.
+  Seven shortcut/paging injections and seven Lua timing/cancellation
+  injections each failed as intended before restoring the fixed commit.

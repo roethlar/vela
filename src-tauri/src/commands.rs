@@ -2187,6 +2187,50 @@ fn canonical_id_of(item: &ItemDto) -> String {
     }
 }
 
+/// A set of children may shrink when one source is temporarily unreachable.
+/// Each surviving copy still tells us which server the owner chose.
+fn override_keys(item: &ItemDto) -> Vec<String> {
+    if let Some(kind @ ("episode" | "season")) = item.media_type.as_deref() {
+        return item
+            .backing
+            .iter()
+            .flatten()
+            .map(|copy| config::child_override_key(kind, &copy.rating_key))
+            .collect();
+    }
+    item.canonical_id.iter().cloned().collect()
+}
+
+fn saved_source<'a>(
+    item: &ItemDto,
+    overrides: &'a HashMap<String, String>,
+) -> Result<Option<&'a str>, &'static str> {
+    let mut source = None;
+    for key in override_keys(item) {
+        if let Some(choice) = overrides.get(&key) {
+            if source.is_some_and(|prior| prior != choice.as_str()) {
+                return Err("Saved sources disagree. Use Play Version to choose a server.");
+            }
+            source = Some(choice.as_str());
+        }
+    }
+    Ok(source)
+}
+
+fn update_saved_source(
+    overrides: &mut HashMap<String, String>,
+    keys: Vec<String>,
+    choice: Option<&str>,
+) {
+    for key in keys {
+        if let Some(source) = choice {
+            overrides.insert(key, source.to_owned());
+        } else {
+            overrides.remove(&key);
+        }
+    }
+}
+
 /// Order each merged entry's backing list — owner override first, then the
 /// stable display-face ranking — and keep its namespaced face identity valid.
 /// The play boundary probes every backing and independently applies Best,
@@ -2197,14 +2241,17 @@ fn rank_backings(
     overrides: &std::collections::HashMap<String, String>,
 ) -> Vec<ItemDto> {
     for group in &mut groups {
-        let canonical = canonical_id_of(group);
+        if group.canonical_id.is_none() {
+            group.canonical_id = Some(canonical_id_of(group));
+        }
+        // A conflict still leaves the item browsable. Automatic playback
+        // reports the conflict, and Play Version can resolve it.
+        let override_sid = saved_source(group, overrides).ok().flatten();
         let Some(backing) = group.backing.as_mut() else {
-            group.canonical_id = Some(canonical);
             continue;
         };
-        let override_sid = overrides.get(&canonical);
         backing.sort_by_key(|b| {
-            let overridden = Some(&b.source_id) == override_sid;
+            let overridden = Some(b.source_id.as_str()) == override_sid;
             let rank = kinds.get(&b.source_id).map(|k| kind_rank(k)).unwrap_or(4);
             (!overridden, rank)
         });
@@ -2241,7 +2288,6 @@ fn rank_backings(
             })
             .map(|b| b.rating_key.clone())
             .filter(|k| *k != group.rating_key);
-        group.canonical_id = Some(canonical);
     }
     groups
 }
@@ -2252,16 +2298,20 @@ fn rank_backings(
 pub async fn set_merged_override(
     canonical_id: String,
     source_id: Option<String>,
+    child: Option<ItemDto>,
 ) -> Result<(), String> {
-    config::update(move |cfg| {
-        match source_id {
-            Some(sid) => {
-                cfg.merged_overrides.insert(canonical_id.clone(), sid);
-            }
-            None => {
-                cfg.merged_overrides.remove(&canonical_id);
-            }
+    let keys = if let Some(item) = child {
+        if !matches!(item.media_type.as_deref(), Some("season" | "episode"))
+            || item.canonical_id.as_deref() != Some(&canonical_id)
+        {
+            return Err("invalid merged child".into());
         }
+        override_keys(&item)
+    } else {
+        vec![canonical_id]
+    };
+    config::update(move |cfg| {
+        update_saved_source(&mut cfg.merged_overrides, keys, source_id.as_deref());
         Ok(())
     })
 }
@@ -3068,6 +3118,33 @@ mod merge_tests {
     }
 
     #[test]
+    fn hierarchy_saved_choice_follows_surviving_copies_and_reconciles_conflicts() {
+        let a = episode("plex", "42", Some(1), Some(1));
+        let b = episode("jf", "7", Some(1), Some(1));
+        let group = |items| dedup_hierarchy_children(items, "season", "season").remove(0);
+        let both = group(vec![a.clone(), b]);
+        let one = group(vec![a]);
+        let other = group(vec![episode("plex", "43", Some(1), Some(1))]);
+        let mut preferences = HashMap::from([("title:episode|".to_owned(), "old".into())]);
+        assert_eq!(saved_source(&both, &preferences), Ok(None));
+        update_saved_source(&mut preferences, override_keys(&both), Some("jf"));
+        assert_eq!(saved_source(&one, &preferences), Ok(Some("jf")));
+        assert_eq!(saved_source(&other, &preferences), Ok(None));
+        let ranked = rank_backings(vec![both.clone()], &kinds(), &preferences);
+        assert_eq!(ranked[0].canonical_id, both.canonical_id);
+        assert_eq!(ranked[0].rating_key, "jf:7");
+        assert_eq!(ranked[0].parent_rating_key.as_deref(), Some("jf:season"));
+
+        update_saved_source(&mut preferences, override_keys(&one), Some("plex"));
+        assert!(saved_source(&both, &preferences).is_err());
+        update_saved_source(&mut preferences, override_keys(&both), Some("plex"));
+        assert_eq!(saved_source(&both, &preferences), Ok(Some("plex")));
+        update_saved_source(&mut preferences, override_keys(&both), None);
+        assert_eq!(saved_source(&both, &preferences), Ok(None));
+        assert_eq!(preferences.len(), 1);
+    }
+
+    #[test]
     fn hierarchy_merges_episode_coordinates_only_inside_the_parent_show() {
         let first = dedup_hierarchy_children(
             vec![
@@ -3563,7 +3640,10 @@ pub async fn get_children(
     backings.dedup_by(|left, right| {
         left.source_id == right.source_id && left.rating_key == right.rating_key
     });
-    if backings.len() > 1 {
+    if backings.len() > 1
+        || (backings.len() == 1 && canonical_id.is_some()
+            && matches!(media_type.as_deref(), Some("show" | "season")))
+    {
         let parent_media_type = media_type.as_deref().unwrap_or("");
         if !matches!(parent_media_type, "show" | "season") {
             return Err("merged children require a show or season parent".to_string());
@@ -5631,16 +5711,15 @@ async fn select_playback_version(
         cfg.playback_source_policy.as_deref(),
     )
     .map_err(PlayFailure::fatal)?;
-    let override_source = (explicit_source_id.is_none()
-        && policy != crate::selection::PlaybackSourcePolicy::Ask)
-        .then(|| {
-            item.canonical_id
-                .as_ref()
-                .and_then(|canonical| cfg.merged_overrides.get(canonical))
-                .cloned()
-        })
-        .flatten();
-    let preferred_source = explicit_source_id.or(override_source.as_deref());
+    let override_source = if explicit_source_id.is_none()
+        && policy != crate::selection::PlaybackSourcePolicy::Ask
+    {
+        saved_source(item, &cfg.merged_overrides)
+            .map_err(|message| PlayFailure::unavailable(message.to_string()))?
+    } else {
+        None
+    };
+    let preferred_source = explicit_source_id.or(override_source);
     let mut backings = if server_owned {
         vec![crate::source::backing_ref_of(item)]
     } else {
@@ -6031,13 +6110,11 @@ async fn play_by_key_locked(
         }
     };
     if persist_explicit_choice && !ask_mode {
-        if let (Some(source_id), Some(canonical_id)) =
-            (explicit_source_id, item.canonical_id.as_deref())
-        {
-            let canonical_id = canonical_id.to_string();
+        if let Some(source_id) = explicit_source_id.filter(|_| item.canonical_id.is_some()) {
+            let keys = override_keys(item);
             let source_id = source_id.to_string();
             config::update(move |cfg| {
-                cfg.merged_overrides.insert(canonical_id, source_id);
+                update_saved_source(&mut cfg.merged_overrides, keys, Some(&source_id));
                 Ok(())
             })
             .map_err(PlayFailure::fatal)?;
@@ -7126,7 +7203,9 @@ async fn next_episode_impl(state: &AppState, item_key: &str) -> Result<Option<It
     if let Some(item) = active_item.filter(|item| {
         item.rating_key == item_key
             && item.media_type.as_deref() == Some("episode")
-            && item.backing.as_ref().is_some_and(|backings| backings.len() > 1)
+            && item.backing.as_ref().is_some_and(|backings| {
+                backings.len() > 1 || (backings.len() == 1 && item.canonical_id.is_some())
+            })
     }) {
         return next_merged_episode(state, &item).await;
     }

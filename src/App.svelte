@@ -2495,6 +2495,14 @@
     }
   }
 
+  // A merged episode can have a saved preference even if only one
+  // server answered this time. Let the user explicitly choose that copy.
+  function canChooseVersion(item: Item): boolean {
+    if (!item.canonicalId || !item.backing?.length) return false;
+    if (item.mediaType === "episode") return true;
+    return item.mediaType !== "show" && item.mediaType !== "season" && item.backing.length > 1;
+  }
+
   function toggleVersionMenu() {
     if (versionMenuOpen) {
       versionMenuOpen = false;
@@ -3756,7 +3764,7 @@
         </div>
       {/if}
     {/if}
-    {#if (mi.backing?.length ?? 0) > 1 && mi.canonicalId}
+    {#if canChooseVersion(mi)}
       <button role="menuitem" aria-expanded={versionMenuOpen} onclick={toggleVersionMenu}>Play Version <Icon name="chevron" size={13} /></button>
       {#if versionMenuOpen}
         <!-- A deliberate source choice persists for this logical title in the

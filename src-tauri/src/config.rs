@@ -127,7 +127,8 @@ pub struct AppConfig {
     #[serde(default)]
     pub ssh_mounts: Vec<SshMount>,
     /// Per-title playback-source overrides for the merged All view: canonical
-    /// title identity → preferred source id. Set from the card's context
+    /// title identity (or each episode/season copy) → preferred source id.
+    /// Set from the card's context
     /// menu; titles without an entry follow the default kind ranking.
     #[serde(default)]
     pub merged_overrides: std::collections::HashMap<String, String>,
@@ -787,7 +788,33 @@ fn rekey_namespaced(value: &mut String, old_source_id: &str, new_source_id: &str
     }
 }
 
+const CHILD_OVERRIDE: &str = "vela-child-v1:";
+
+/// The rating key already includes its source namespace. Never use a bare
+/// episode provider ID or a title shared by many different shows.
+pub(crate) fn child_override_key(kind: &str, rating_key: &str) -> String {
+    format!("{CHILD_OVERRIDE}{kind}:{rating_key}")
+}
+
 fn rekey_config_references(cfg: &mut AppConfig, old_source_id: &str, new_source_id: &str) {
+    let mut replacements = Vec::new();
+    cfg.merged_overrides.retain(|key, choice| {
+        let Some((kind @ ("season" | "episode"), copy)) =
+            key.strip_prefix(CHILD_OVERRIDE).and_then(|s| s.split_once(':'))
+        else {
+            return true;
+        };
+        let mut updated = copy.to_owned();
+        rekey_namespaced(&mut updated, old_source_id, new_source_id);
+        if updated == copy {
+            return true;
+        }
+        replacements.push((child_override_key(kind, &updated), choice.clone()));
+        false
+    });
+    for (key, value) in replacements {
+        cfg.merged_overrides.entry(key).or_insert(value);
+    }
     if let Some(section) = &mut cfg.last_section_key {
         rekey_namespaced(section, old_source_id, new_source_id);
     }
@@ -1153,6 +1180,27 @@ mod tests {
                 created_ms: 1,
                 updated_ms: 1,
             }],
+        }
+    }
+
+    #[test]
+    fn child_overrides_migrate_each_copy_and_keep_destination_choices() {
+        let mut cfg = AppConfig::default();
+        let choice = |key| child_override_key("episode", key);
+        cfg.merged_overrides = [
+            (choice("plex:a"), "plex".into()),
+            (choice("jf:b"), "plex".into()),
+            (choice("plex:c"), "plex".into()),
+            (choice("new:c"), "jf".into()),
+            ("imdb:tt1".into(), "jf".into()),
+        ].into_iter().collect();
+        for _ in 0..2 {
+            rekey_config_references(&mut cfg, "plex", "new");
+            assert_eq!(cfg.merged_overrides.len(), 4);
+            assert_eq!(cfg.merged_overrides[&choice("new:a")], "new");
+            assert_eq!(cfg.merged_overrides[&choice("jf:b")], "new");
+            assert_eq!(cfg.merged_overrides[&choice("new:c")], "jf");
+            assert_eq!(cfg.merged_overrides["imdb:tt1"], "jf");
         }
     }
 

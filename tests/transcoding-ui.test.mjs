@@ -5,6 +5,7 @@
 // may exist only while the play path actually reads the setting.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { stripTypeScriptTypes } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -63,9 +64,24 @@ test('a started transcode is always stopped', () => {
 
 // Slice 4 — the per-title one-off menu (`.agents/plans/server-transcoding.md`,
 // owner ruling 2026-07-25). Quality nests under version when a title has several
-// copies and is offered directly when it has one; the two labels never appear
+// copies or a merged episode could have an unavailable preferred copy.
+// Other singleton items show quality directly. The two labels never appear
 // together; the choice governs one play and is stored nowhere.
 const page = read('src/App.svelte');
+
+test('Play Version can replace an absent episode preference with the remaining copy', () => {
+  const helper = page.match(/function canChooseVersion\(item: Item\): boolean \{[\s\S]*?\n  \}/);
+  assert.ok(helper);
+  const canChoose = Function(stripTypeScriptTypes(helper[0]) + '\nreturn canChooseVersion')();
+  const one = { canonicalId: 's1', backing: [{ sourceId: 'a', ratingKey: 'a:1' }] };
+  assert.equal(canChoose({ ...one, mediaType: 'episode' }), true);
+  assert.equal(canChoose({ mediaType: 'episode' }), false);
+  assert.equal(canChoose({ ...one, mediaType: 'movie' }), false);
+  const two = { ...one, backing: [...one.backing, { sourceId: 'b', ratingKey: 'b:2' }] };
+  assert.equal(canChoose({ ...two, mediaType: 'movie' }), true);
+  assert.equal(canChoose({ ...two, mediaType: 'season' }), false);
+  assert.equal(canChoose({ ...two, mediaType: 'show' }), false);
+});
 
 test('quality nests under version, and the two labels are mutually exclusive', () => {
   // The nesting: the version submenu carries a per-copy quality row.
@@ -78,7 +94,7 @@ test('quality nests under version, and the two labels are mutually exclusive', (
   // ever render both labels.
   assert.match(
     page,
-    /\{#if \(mi\.backing\?\.length \?\? 0\) > 1 && mi\.canonicalId\}[\s\S]{0,2000}\{:else if mi\.sourceId[\s\S]{0,600}Play at Quality/,
+    /\{#if canChooseVersion\(mi\)\}[\s\S]{0,2000}\{:else if mi\.sourceId[\s\S]{0,600}Play at Quality/,
     'Play at Quality must be the else-branch of Play Version, never a sibling',
   );
 });
