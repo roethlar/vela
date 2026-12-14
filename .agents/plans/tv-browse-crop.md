@@ -6,6 +6,7 @@ Draft, 2026-12-13. Branch `fix/tv-browse-crop` from `8964fc8`. The owner
 requested implementation after at least 90% agreement with Claude Fable
 5.2 at xhigh in openreview. Require agreement on every material change
 before implementation. Verification, merge and branch deletion are pending.
+Dispatch results are in the [review record](../review/openreview-2026-12-13-tv-browse-crop.md).
 
 1. Combine matching seasons from different servers when browsing a merged
    show. Keep each real copy available through episode playback.
@@ -61,7 +62,10 @@ to None and GUIDs to an empty list. The children request also omits
   These are the same in browse and continuation even though the two
   callers construct different parent canonical IDs. Do not inherit an
   unrelated override via a bare provider ID, title or year. A changed
-  set of copies can require reselecting a source. Leave saved settings
+  set of copies can require reselecting a source. This includes partial
+  results from a temporarily offline or slow server. A missing copy
+  must not make a different item inherit its override. When the same set
+  is back its original choice applies again. Leave saved settings
   and existing snapshots alone. Legacy child overrides have no safe
   automatic migration where they could refer to more than one title.
 
@@ -85,9 +89,11 @@ whose key is a path. `App.svelte` sends it to generic detail.
   the row an explicit non-playable type and an internal identity. Never
   follow a server-supplied URL. Keep the row in raw page accounting so
   it cannot truncate or shift the remaining seasons. Exclude it from
-  real child matching and continuation. Expose it once per open show
+  real child matching and continuation. Render the action as a separate
+  first card above the sequence of real seasons. Show it once per open show
   even when multiple Plex copies supply it. A regular season, including
-  season zero, remains a season.
+  season zero, remains a season. When a Plex server is down, existing
+  Plex-supplied shortcuts can disappear from a freshly loaded listing.
 * Route that action in `App.svelte` from the current show crumb with its
   actual key, canonical ID and backings. Keep it out of item detail,
   Play, watched-state and playlist menus. Reuse `SeasonDetail.svelte`
@@ -105,7 +111,13 @@ whose key is a path. `App.svelte` sends it to generic detail.
   through the actual selection. Preserve the show breadcrumb, links
   to real seasons, and Back to the original grid.
 
-## 3. Cropping
+## 3. Encoded bars and window padding
+
+**Expected outcome for the screenshot.** If this is a full 16:9 episode
+in a wider window, the side bars should remain exactly as pictured.
+The owner wants the entire active image and only encoded borders removed.
+The fix for Automatic below addresses an independently reproduced failure.
+It makes no claim that the screenshot shows that failure.
 
 The 1337 × 595 capture has roughly 140 black pixels on each side of a
 1057 × 595 picture. This fits a 16:9 frame shown in a wider window.
@@ -117,6 +129,17 @@ this kind of padding. The local saved size predates the capture and
 matches neither its dimensions nor its aspect. It cannot establish the
 window used for this play. Leave the deliberate exact-size contract in
 `mpv-window-geometry.md` intact. No change to fullscreen or autofit.
+
+Before attributing this capture to failed detection, establish the chosen
+stream's encoded dimensions (for Plex, the matching media version's
+width and height in `source/plex.rs`) and display aspect, including pixel
+aspect and rotation. Compare the uncropped decoded frame to the active
+picture and the window. The dimensions on their own cannot establish
+black pixels in the video. Neither the source file nor the specific
+version is identified here. Leave that attribution open. The settings
+text explains why empty space can remain.
+
+### Separate fix for Automatic at playback startup
 
 The owner identified external mpv, Automatic. On 2026-12-13 both
 installed scripts matched the repo copies. Using the automatic arguments

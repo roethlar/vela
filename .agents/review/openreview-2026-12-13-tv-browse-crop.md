@@ -30,3 +30,15 @@ repository inspection counts.
   tradeoff, geometry check and a reproduced HTTP stall. The XML example
   is public. No owner server was contacted and the owner's exact response
   remains unverified. The card's scope goes to the owner.
+
+- 2026-12-14 06:20:08 UTC. openreview claude (claude-fable-5-2 @ xhigh,
+  competitive) over
+  `8964fc804ce513c95b09e0c71bf92ca2caa72a66..d28070e036bc62426e177cbf88e95b593c929ff1`:
+  about 80% agreement. Claude Code 2.1.346, alias fable, frontier,
+  inline only. Model from modelUsage, effort from invocation. Pinned
+  diff, file reads and command proof succeeded without denials.
+  Agrees on season grouping, the merged episode walk and fixing the
+  trigger. Requests a ruling on who supplies the shortcut, a sort
+  position, an explicit statement about temporarily missing copies
+  and a distinction between the capture and the slow-start defect.
+  The owner's full-picture requirement governs window padding.
