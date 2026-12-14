@@ -72,3 +72,14 @@ repository inspection counts.
   timing. Accepted the requested independent commit for saved choices,
   explicit key format, migration coverage, examples and status correction.
   Detailed guards belong with code per the 2026-11-18 decision.
+
+- 2026-12-14 06:42:28 UTC. openreview claude (claude-fable-5-2 @ xhigh,
+  competitive) over
+  `8964fc804ce513c95b09e0c71bf92ca2caa72a66..be05ed467e7927fde363e5a3dcfd34df324812d2`:
+  acceptable with changes, about 90% agreement. Claude Code 2.1.346,
+  fable, frontier, inline only. Model from modelUsage, effort from
+  invocation. Pinned diff and file reads succeeded without denials.
+  Agrees on all three fixes. Adopted the per-copy override format,
+  separate identity commit and explicit route to replace a stuck
+  preference via Play Version. Top-level show matching is unchanged.
+  The owner's implementation condition has been met.

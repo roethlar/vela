@@ -2,7 +2,7 @@
 
 ## Scope and status
 
-Draft, 2026-12-13. Branch `fix/tv-browse-crop` from `8964fc8`. The owner
+In progress, 2026-12-14. The owner authorized implementation at 90% agreement. Claude Fable 5.2 at xhigh reached that threshold on `be05ed4` and its changes are adopted here. Branch `fix/tv-browse-crop` from `8964fc8`. The owner
 requested implementation after at least 90% agreement with Claude Fable
 5.2 at xhigh in openreview. Require agreement on every material change
 before implementation. Verification, merge and branch deletion are pending.
@@ -57,54 +57,34 @@ to None and GUIDs to an empty list. The children request also omits
   groups. Never merge two versions from one source. Preserve distinct
   rows when uncertain.
 * Keep each backing's own parent chain and watch data. When
-  `rank_backings` selects a face, use its parent keys too and retain
-  the hierarchy canonical ID instead of recomputing a title/year key.
+  `rank_backings` selects a face, use its parent keys too.
   Keep ambiguous siblings independently addressable. Preserve the
   existing override, detail and playback selection rules. Use the same
   merged children path for season browsing and next-episode selection.
 
 ### 1b. Persisted child choices, a separate commit after matching
 
-This extends the persisted key format in the existing string map and
-snapshot canonical IDs. Introduce the encoding and all its readers,
-writers and migration together. No schema bump, data reset or silent
-rewrite of unrecognized keys. The preceding matching commit deals only
-with metadata, grouping, order and routing. Defer the change in how
-ranking preserves the hierarchy key until this commit.
-
-* Use `vela-child-v1:` followed by compact JSON of the form
-  `["episode",[["a","a:12"],["b","b:23"]]]`. The type is season or
-  episode. Sort and deduplicate the nonempty list of (source ID, fully
-  namespaced key) pairs. Validate the source prefix and type on decode.
-  Keep parsing, encoding, overlap and re-keying in one Rust module.
-  All other keys retain their existing exact-match behavior.
-* Use this for hierarchy ranking, `set_merged_override`, automatic
-  lookup in the play boundary, and the write after a successful
-  explicit selection (`commands.rs` near 2200, 2250, 5540 and 5939).
-  `rekey_config_references` must update the map keys as well as the
-  chosen source values. `rekey_item_source` must update the canonical
-  keys of recents and Vela playlist entries. Replace both the old ID
-  and its prefix in each matching pair and normalize the key again.
-  Preserve unrelated entries. On a collision retain the already
-  migrated destination, as for section sorts. Repeating the migration
-  must have no further effect.
-* Keep the named failure when a preferred server is down. For hierarchy
-  children only, use a typed namespace and a deterministic, unambiguous
-  encoding of sorted (source ID, child key) pairs. Reconcile a saved
-  choice by **membership** of a concrete copy of the same child type,
-  never by requiring equality of the whole set. A still-listed copy can
-  recover a preference for the missing server. An absent preferred copy
-  must reach the existing named error in automatic modes. Never fall
-  through to another server. If differing saved choices overlap, require
-  an explicit source choice instead of picking arbitrarily.
-* Use one matching rule for ranking, automatic playback, replacing and
-  clearing a choice. Retire overlapping choices on an explicit update.
-  Carry merged child identity through a season with one surviving source
-  and into continuation. Source-filtered browsing stays single-source.
-  Ask mode stays one-shot. Preserve existing snapshots and top-level
-  overrides. Do not infer an old child mapping from a generic title/year
-  or bare provider ID that could be shared by unrelated titles. A user
-  may have to choose a source again once for those legacy children.
+* Adopt the final review's per-copy format. Extend the string map with
+  one `vela-child-v1:<type>:<source>:<key>` entry per concrete backing
+  pointing to the chosen source. Use actual namespaced keys, never parse
+  the title or combine the copy set into a serialized key. Retain the
+  hierarchy canonical ID for navigation in this commit. Child playback
+  uses the already migrated backing list, independent of that ID.
+  Top-level keys keep their old behavior. Do not import ambiguous legacy
+  child title or provider keys. Those choices may need selecting again.
+* Use the same per-copy lookup for ranking and play. Explicit Play
+  Version writes all current members after successful selection. Ask
+  remains one-shot. Keep source-filtered rows single-source. Preserve
+  merged identity even when only one season copy answers. Re-key both
+  map keys and values during source migration, retaining an already
+  migrated destination on collision. Unrecognized keys stay intact.
+* If a preferred source is missing, report it by name. If copies
+  disagree, ask for an explicit selection through Play Version. Keep
+  that action available on merged episodes down to one surviving
+  copy. A deliberate selection updates current copies. A returning
+  copy with a stale, conflicting choice requires a fresh selection.
+  Clearing removes each current member. Preserve existing standalone
+  and top-level behavior.
 
 ### Examples of the required behavior
 
