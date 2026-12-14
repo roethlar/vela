@@ -174,15 +174,16 @@
   });
 
   function hierarchyParent(item: Item, show: boolean, title: string): Item | null {
-    const copies = item.backing ?? [{
+    const copies = item.backing?.length ? item.backing : [{
       sourceId: item.sourceId ?? item.ratingKey.split(":", 1)[0],
-      ratingKey: item.ratingKey,
       parentRatingKey: item.parentRatingKey,
       grandparentRatingKey: item.grandparentRatingKey,
     }];
     const backing = copies
       .flatMap((copy) => {
-        const ratingKey = show ? copy.grandparentRatingKey : copy.parentRatingKey;
+        const ratingKey = show && item.mediaType === "episode"
+          ? copy.grandparentRatingKey
+          : copy.parentRatingKey;
         if (!ratingKey) return [];
         return [{
           sourceId: copy.sourceId,
@@ -204,8 +205,8 @@
       mediaType: show ? "show" : "season",
       index: show ? undefined : item.parentIndex,
       parentRatingKey: show ? undefined : backing[0].parentRatingKey,
-      backing,
-      canonicalId,
+      // Only a combined listing should consult saved cross-server choices.
+      ...(item.backing?.length ? { backing, canonicalId } : {}),
     };
   }
 
@@ -216,29 +217,6 @@
   let showItem = $derived.by(() => {
     const item = selected ?? seed;
     if (!showTitle) return null;
-    if (item.mediaType === "season") {
-      const copies = item.backing ?? [{
-        sourceId: item.sourceId ?? item.ratingKey.split(":", 1)[0],
-        ratingKey: item.ratingKey,
-        parentRatingKey: item.parentRatingKey,
-      }];
-      const backing = copies
-        .flatMap((copy) => copy.parentRatingKey
-          ? [{ sourceId: copy.sourceId, ratingKey: copy.parentRatingKey }]
-          : [])
-        .sort((a, b) =>
-          a.sourceId.localeCompare(b.sourceId) || a.ratingKey.localeCompare(b.ratingKey)
-        );
-      if (backing.length === 0) return null;
-      return {
-        ratingKey: backing[0].ratingKey,
-        sourceId: backing[0].sourceId,
-        title: showTitle,
-        mediaType: "show",
-        backing,
-        canonicalId: `show:${backing.map((copy) => `${copy.sourceId}:${copy.ratingKey}`).join("|")}`,
-      } satisfies Item;
-    }
     return hierarchyParent(item, true, showTitle);
   });
   let seasonLinkItem = $derived.by(() => {

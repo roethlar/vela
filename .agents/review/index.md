@@ -6,7 +6,7 @@
 | --- | --- | --- | --- | --- |
 | [tvb-1](findings/tvb-1.md) | MEDIUM · Info loses siblings | [~] | fix/tv-browse-crop | Claude Fable 5.2 xhigh |
 | [tvb-2](findings/tvb-2.md) | LOW · duplicate direct episodes | [~] | fix/tv-browse-crop | Claude Fable 5.2 xhigh |
-| [tvb-3](findings/tvb-3.md) | MEDIUM · heading loses server filter | [ ] | fix/tv-browse-crop | Claude Fable 5.2 xhigh |
+| [tvb-3](findings/tvb-3.md) | MEDIUM · heading loses server filter | [~] | fix/tv-browse-crop | Claude Fable 5.2 xhigh |
 | [tvb-4](findings/tvb-4.md) | LOW · single server error hidden | [ ] | fix/tv-browse-crop | Claude Fable 5.2 xhigh |
 
 ## Earlier reviews

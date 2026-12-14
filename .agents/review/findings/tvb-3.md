@@ -1,7 +1,7 @@
 # tvb-3 — Heading links lose the source filter
 
 **Severity**: MEDIUM — a saved choice can prevent playback on the server explicitly opened or overwrite another choice.
-**Status**: Open
+**Status**: In progress
 **Branch**: fix/tv-browse-crop
 **Commit**: Pending
 
@@ -24,7 +24,8 @@ src/lib/SeasonDetail.svelte, tests/ui-foundation.test.mjs and this record.
 
 ## Guard proof
 
-Pending. Exercise both heading links with and without merged identity.
+node --test tests/ui-foundation.test.mjs passed 13/13. Exercise both
+heading links with and without merged identity. Svelte diagnostics passed.
 
 ## Coder dispute
 

@@ -389,6 +389,46 @@ test("episode Info requests parent seasons and selects a re-ranked copy", async 
   assert.equal(paged().selKey, first[5].ratingKey);
 });
 
+test("season headings preserve source scope, including a single surviving merged copy", () => {
+  const season = sources.get("src/lib/SeasonDetail.svelte");
+  const headings = /  let showTitle = \$derived\([\s\S]*?  let seasonLinkItem = \$derived\.by\([\s\S]*?\n  \}\);/.exec(season)[0];
+  const links = new Function("seed", "selected", "seasonKey", [
+    "const $derived = Object.assign(value => value, { by: fn => fn() });",
+    stripTypeScriptTypes(headings),
+    "return { showItem, seasonLinkItem };",
+  ].join("\n"));
+  const seasonCopy = { sourceId: "b", ratingKey: "b:season", parentRatingKey: "b:show" };
+  const episodeCopy = {
+    sourceId: "b", ratingKey: "b:1", parentRatingKey: "b:season", grandparentRatingKey: "b:show",
+  };
+  for (const merged of [false, true]) {
+    const seed = {
+      ...seasonCopy, mediaType: "season", parentTitle: "Show", backing: merged ? [seasonCopy] : undefined,
+    };
+    const episode = {
+      ...episodeCopy, mediaType: "episode", grandparentTitle: "Show", parentIndex: 1,
+      backing: merged ? [episodeCopy] : undefined,
+    };
+    const before = links(seed, null, "b:season");
+    const selected = links(seed, episode, null);
+    assert.equal(before.seasonLinkItem, null);
+    assert.equal(links(seed, episode, "b:season").seasonLinkItem, null);
+    for (const [target, kind] of [
+      [before.showItem, "show"], [selected.showItem, "show"], [selected.seasonLinkItem, "season"],
+    ]) {
+      assert.equal(target.mediaType, kind);
+      assert.equal(target.ratingKey, "b:" + kind);
+      if (merged) {
+        assert.deepEqual(target.backing.map((b) => b.ratingKey), ["b:" + kind]);
+        assert.match(target.canonicalId, new RegExp("^" + kind + ":"));
+      } else {
+        assert.equal(target.backing, undefined, kind + " must stay source-filtered");
+        assert.equal(target.canonicalId, undefined);
+      }
+    }
+  }
+});
+
 test("multi-server Plex linking pauses for an explicit credential-free server choice", () => {
   const page = sources.get("src/App.svelte");
   const choiceType = page.match(/type PlexServerChoice = \{([^}]+)\}/)?.[1] ?? "";
