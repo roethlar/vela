@@ -14,3 +14,12 @@ Read-only hunt, no tests. The checkout advanced during the read.
 Both candidates were confirmed against 7827bed and admitted as
 [tvb-1](findings/tvb-1.md) and [tvb-2](findings/tvb-2.md).
 No findings on f70d514, b317867 or 2af91e9.
+
+## Persisted copy choices
+
+2026-12-14T07:08:10Z. Reviewer: Claude Code / claude-fable-5-2 / xhigh / frontier.
+2af91e9bf29e0c70634a4f4e3264655cf5b59724..c192e5be90f0242ef897cfb58aa30566814bfdc9.
+Repository reads and pinned diff succeeded. No tests, no denials.
+Both candidates admitted as [tvb-3](findings/tvb-3.md) and
+[tvb-4](findings/tvb-4.md). No findings on source re-keying, explicit
+reconciliation or the intentional retirement of ambiguous child keys.
