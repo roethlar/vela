@@ -9,9 +9,32 @@ Machine-specific facts (host paths, tool quirks, the E2E venue) live in
 
 ## Now
 
-- 2026-12-14. The owner approved [repairing the local Windows
-  checks](plans/windows-local-checks.md) on the TV branch, including
-  dependency advisories. Keep existing coverage and local checks only.
+- HANDOFF 2026-12-14 07:57 UTC. On `fix/tv-browse-crop`, confirmed
+  head `a56ed1d0d6cabda44d1f445c536fff4610e637da` pushed to origin and
+  github. [Windows baseline plan](plans/windows-local-checks.md)
+  approved by owner. Preserve coverage and keep checks local. Dependency
+  fixes committed, both compiler checks and Cargo audit passed (11
+  warnings). Baseline work is incomplete. No running checks or reviews.
+  Preserve 19 unstaged files and the new untracked
+  `tests/e2e/import-job-windows.mjs` draft. Leave pre-existing untracked
+  source-command skills alone.
+  - NEXT finish six failures in `tests/e2e-parity.test.mjs`. Fix two
+    CRLF reads, namespaced caughtwrite, Windows SIGTERM status and
+    blocked-thread equivalent of SIGSTOP. The Windows Job Object draft
+    using node:ffi is unwired and untested. Validate before integrating
+    in `tests/e2e/import-check.mjs`, attach before stdin, enforce timeout
+    and normal cleanup, prove grandchild exit. Keep POSIX checks.
+  - Uncommitted E2E harness 64/64 and judge 75/75 passed. Include
+    helpers and windowsetting with the matching harness guards.
+    Rust test manifest, ACL and launch fixtures and Clippy fixes passed
+    targeted checks without linker overrides. Mac option fixture moved
+    into macos_options.rs after a UI guard failed, then embedded-player
+    34/34 passed. Mac path audit tests passed. Other UI path and line
+    ending fixes remain unstaged. Repeat combined checks.
+  - Commit by finding with records and push both remotes. Prove guards
+    red then restore committed fixes. Run full repo verification and
+    Claude Fable xhigh code review of baseline slices starting from
+    `d2eca81`, including the lockfile. No CI, merge or deletion authority.
 
 - 2026-12-14. TV browsing and external mpv startup fixes are implemented
   on `fix/tv-browse-crop` from main `8964fc8`. See the [plan and local
