@@ -55,3 +55,5 @@ Rust checks and advisory IDs appear in the linked plan.
 ## Progress
 
 Local repairs in progress.
+
+- Updated cookie to 0.18.3, serde_json to 1.0.157, url to 2.5.9 and its required form_urlencoded to 1.2.3. The five vulnerabilities are gone from cargo audit, which still reports eleven warnings. Locked Rust 1.89 and stable checks passed.
