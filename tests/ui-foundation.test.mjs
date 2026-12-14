@@ -353,7 +353,7 @@ test("episode Info requests parent seasons and selects a re-ranked copy", async 
     "let gen = 0, episodes = [], selKey, loadingList, listError;",
     "const PAGE = 60, $effect = fn => fn();",
     stripTypeScriptTypes(parent + "\n" + effect),
-    "return () => ({ episodes, selKey, listError });",
+    "return (choose) => { if (choose) selKey = choose; return { episodes, selKey, listError }; };",
   ].join("\n"));
   const backing = ["a", "b"].map((sourceId) => ({
     sourceId, ratingKey: sourceId + ":1", parentRatingKey: sourceId + ":season",
@@ -377,6 +377,16 @@ test("episode Info requests parent seasons and selects a re-ranked copy", async 
   list(original, "a:season", null, invoke);
   assert.equal(requests[2].backing, original.backing);
   assert.equal(requests[2].canonicalId, original.canonicalId);
+
+  // Selecting a visible row wins over a seed discovered on a later page.
+  const first = Array.from({ length: 60 }, (_, i) => ({ ratingKey: "a:row" + i }));
+  const paged = list(seed, "b:season", "b:1", async (_, args) => args.start ? rows : first);
+  await Promise.resolve();
+  assert.equal(paged().episodes.length, 60);
+  paged(first[5].ratingKey);
+  await Promise.resolve();
+  assert.equal(paged().episodes.length, 62);
+  assert.equal(paged().selKey, first[5].ratingKey);
 });
 
 test("multi-server Plex linking pauses for an explicit credential-free server choice", () => {

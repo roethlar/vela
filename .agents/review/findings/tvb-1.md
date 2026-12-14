@@ -45,7 +45,16 @@ No live multi-server session.
 
 ## Reviewer comments
 
-[Initial hunt](../tv-browse-crop-code.md), finding 1. Verification pending.
+[Initial hunt](../tv-browse-crop-code.md), finding 1.
+2026-12-14T07:17:05Z. Reviewer: Claude Code 2.1.346 / claude-fable-5-2 / xhigh / frontier.
+8964fc804ce513c95b09e0c71bf92ca2caa72a66..97f26e51cb55c1067b800ae19d0cde47f9683ddb.
+Accepted. File and pinned diff reads succeeded. In its own detached
+worktree the reviewer reverted both Svelte files, saw both Info guards
+fail, restored and passed 12/12. An extra file read of the temporary
+runner outside the repository was denied. Repeat in a fresh session.
+The reviewer also identified a selection race on long lists. Preserve
+a new selection when the initial episode appears on a later page.
+From outside the season only parents known via the seed can be listed.
 
 ## Closeout
 

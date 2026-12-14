@@ -99,7 +99,7 @@
           if (g !== gen) return;
           if (acc.length === 0 && initSel === null && page.length > 0) {
             selKey = page[0].ratingKey;
-          } else if (initSel !== null) {
+          } else if (initSel !== null && selKey === initSel) {
             // Ranking may now display a different copy of the seed episode.
             const match = page.find((ep) =>
               ep.ratingKey === initSel || ep.backing?.some((b) => b.ratingKey === initSel)
