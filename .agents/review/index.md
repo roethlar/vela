@@ -1,5 +1,14 @@
 # Review status
 
+## TV browsing and crop
+
+| ID | Impact | Status | Branch | Reviewer |
+| --- | --- | --- | --- | --- |
+| [tvb-1](findings/tvb-1.md) | MEDIUM · Info loses siblings | [~] | fix/tv-browse-crop | Claude Fable 5.2 xhigh |
+| [tvb-2](findings/tvb-2.md) | LOW · duplicate direct episodes | [ ] | fix/tv-browse-crop | Claude Fable 5.2 xhigh |
+
+## Earlier reviews
+
 **Final round before the release of Vela 1.0.65, 2026-11-16 (closed 2026-11-16):** five codereview codex
 hunts (called plainly; standard): four, one per slice, over
 `7b17f63..c093289` (release engineering to `2ffbffe`), and a fifth over the
