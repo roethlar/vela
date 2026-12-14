@@ -26,7 +26,7 @@ The capture's underlying video and Plex XML remain unverified.
    be removed. Leave window padding, aspect ratio, defaults and HDR
    protections alone. The original clip has not been verified.
 
-No changes to top-level matching, selection policy, storage format,
+No changes to top-level matching, player selection policy,
 or the Apple ports. The captures show the UI. They do not include server responses or
 source video frames. The Plex shortcut shape and the origin of the
 black bars below are inferences.
@@ -46,7 +46,7 @@ to None and GUIDs to an empty list. The children request also omits
   the existing source normalization. Missing or invalid numbers supply
   no coordinate. Never parse titles to recover numbers. Keep show and
   other directory identities unchanged.
-* Apply the identity rules in `playback-source-policy.md` section 3
+* Amend the identity rules in `playback-source-policy.md` section 3
   inside the already merged parent only. In `dedup_hierarchy_children`,
   process real children in stable order independent of network timing.
   Match compatible provider IDs first. Reject conflicting values for
@@ -62,6 +62,32 @@ to None and GUIDs to an empty list. The children request also omits
   Keep ambiguous siblings independently addressable. Preserve the
   existing override, detail and playback selection rules. Use the same
   merged children path for season browsing and next-episode selection.
+
+### 1b. Persisted child choices, a separate commit after matching
+
+This extends the persisted key format in the existing string map and
+snapshot canonical IDs. Introduce the encoding and all its readers,
+writers and migration together. No schema bump, data reset or silent
+rewrite of unrecognized keys. The preceding matching commit deals only
+with metadata, grouping, order and routing. Defer the change in how
+ranking preserves the hierarchy key until this commit.
+
+* Use `vela-child-v1:` followed by compact JSON of the form
+  `["episode",[["a","a:12"],["b","b:23"]]]`. The type is season or
+  episode. Sort and deduplicate the nonempty list of (source ID, fully
+  namespaced key) pairs. Validate the source prefix and type on decode.
+  Keep parsing, encoding, overlap and re-keying in one Rust module.
+  All other keys retain their existing exact-match behavior.
+* Use this for hierarchy ranking, `set_merged_override`, automatic
+  lookup in the play boundary, and the write after a successful
+  explicit selection (`commands.rs` near 2200, 2250, 5540 and 5939).
+  `rekey_config_references` must update the map keys as well as the
+  chosen source values. `rekey_item_source` must update the canonical
+  keys of recents and Vela playlist entries. Replace both the old ID
+  and its prefix in each matching pair and normalize the key again.
+  Preserve unrelated entries. On a collision retain the already
+  migrated destination, as for section sorts. Repeating the migration
+  must have no further effect.
 * Keep the named failure when a preferred server is down. For hierarchy
   children only, use a typed namespace and a deterministic, unambiguous
   encoding of sorted (source ID, child key) pairs. Reconcile a saved
@@ -80,6 +106,17 @@ to None and GUIDs to an empty list. The children request also omits
   or bare provider ID that could be shared by unrelated titles. A user
   may have to choose a source again once for those legacy children.
 
+### Examples of the required behavior
+
+| Situation | Outcome |
+| --- | --- |
+| Plex season 2 has no comparable ID and Jellyfin has one season 2 | One season with both server paths |
+| Two episodes share a number but have conflicting TVDB IDs and a third has only that number | Three separate rows |
+| Only one episode of a merged season is on both servers | Two icons on that row only |
+| Server B was preferred on copies A and B but only A answers | Automatic play reports unavailable B |
+| A and B previously had conflicting choices and now overlap | Require a deliberate choice and reconcile it on selection |
+| A server changes ID during migration | The same choice follows it in settings, recents and playlists |
+
 ## 2. Only real seasons and episodes, with each episode's sources
 
 The [Plex seasons XML example](https://www.plexopedia.com/plex-media-server/api/library/tvshows-seasons/)
@@ -95,8 +132,8 @@ Keep that validation. The owner wants no separate All episodes view.
   real episodes, including shows without a season level.
 * Keep all raw rows until the raw page length and next offset are known.
   Filter the shortcut before merging, sorting and presenting pages.
-  In the single Plex show path materialize the season list with
-  `all_children` before slicing the filtered result. This avoids shifting
+  Keep recognition inside the Plex adapter. For a single show page,
+  collect all raw pages before slicing the filtered result if needed. This avoids shifting
   server offsets or reporting an early end when the shortcut fills a
   page slot. Keep ordinary single-season episode paging unchanged.
   The virtual row must never reach playback, menus or continuation.
@@ -138,7 +175,8 @@ Before attributing this capture to failed detection, establish the chosen
 stream's encoded dimensions (for Plex, the matching media version's
 width and height in `source/plex.rs`) and display aspect, including pixel
 aspect and rotation. Compare the uncropped decoded frame to the active
-picture and the window. The dimensions on their own cannot establish
+picture and the window. For a reproduction, read mpv video-out-params,
+video-crop and the OSD dimensions and margins on the same play. The dimensions on their own cannot establish
 black pixels in the video. Neither the source file nor the specific
 version is identified here. Leave that attribution open. The settings
 text explains why empty space can remain.

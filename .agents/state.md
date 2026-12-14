@@ -10,8 +10,8 @@ Machine-specific facts (host paths, tool quirks, the E2E venue) live in
 ## Now
 
 - 2026-12-13, Windows TV browsing and black-bar reports. The draft in
-  [tv-browse-crop](plans/tv-browse-crop.md) records the evidence, limits and
-  pending decisions. Branch `fix/tv-browse-crop` from `8964fc8`. Next is
+  [tv-browse-crop](plans/tv-browse-crop.md) records the evidence, scope and
+  owner clarifications. Branch `fix/tv-browse-crop` from `8964fc8`. Next is
   the owner's requested Claude plan review before implementation.
 
 - HANDOFF, 2026-11-17 ~18:20 EST. Branch `main`, head `d645615` (pushed to

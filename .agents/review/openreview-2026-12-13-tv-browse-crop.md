@@ -56,3 +56,19 @@ repository inspection counts.
   Only the existing season list is wanted, with icons per episode and
   the available servers in detail. Keep existing exact geometry under
   the standing decision. The owner wants only encoded borders removed.
+
+- 2026-12-14 06:31 UTC. Review of
+  `8964fc804ce513c95b09e0c71bf92ca2caa72a66..a002045c8a01a0cc242ff83bed9ee26003a4a168`,
+  Claude Code 2.1.346, fable @ xhigh, competitive. The MCP call timed
+  out at 300 seconds and lost its worker. No recoverable verdict, model
+  identity or capability proof. No process was still running.
+- 2026-12-14 06:36:50 UTC. openreview claude (claude-fable-5-2 @ xhigh,
+  competitive) over
+  `8964fc804ce513c95b09e0c71bf92ca2caa72a66..a002045c8a01a0cc242ff83bed9ee26003a4a168`:
+  acceptable with changes, about 85%. Claude Code 2.1.346, fable,
+  frontier, inline only. Model from modelUsage, effort from invocation.
+  File reads and pinned diff succeeded, no denials. Agrees on the three
+  goals, grouping, hiding the virtual row, episode sources and startup
+  timing. Accepted the requested independent commit for saved choices,
+  explicit key format, migration coverage, examples and status correction.
+  Detailed guards belong with code per the 2026-11-18 decision.
