@@ -2,10 +2,12 @@
 
 ## Scope and status
 
-In progress, 2026-12-14. The owner authorized implementation at 90% agreement. Claude Fable 5.2 at xhigh reached that threshold on `be05ed4` and its changes are adopted here. Branch `fix/tv-browse-crop` from `8964fc8`. The owner
-requested implementation after at least 90% agreement with Claude Fable
-5.2 at xhigh in openreview. Require agreement on every material change
-before implementation. Verification, merge and branch deletion are pending.
+Implemented on `fix/tv-browse-crop` from `8964fc8`, 2026-12-14.
+The owner authorized implementation at 90% agreement. Claude Fable 5.2
+at xhigh reached that threshold on `be05ed4` and the changes were
+adopted in `54df929`. The local verification results below include
+baseline failures. Integration into main and branch deletion remain
+pending. No CI dispatch.
 Dispatch results are in the [review record](../review/openreview-2026-12-13-tv-browse-crop.md).
 
 No pending product decisions for this scope. The owner's instruction
@@ -253,3 +255,48 @@ Follow `.agents/playbooks/git.md` for integration and cleanup.
   (transcoding UI, server identity, UI foundation) and Svelte diagnostics.
   Seven shortcut/paging injections and seven Lua timing/cancellation
   injections each failed as intended before restoring the fixed commit.
+- 2026-12-14. The saved-choice tests failed on separate mutations to
+  lookup, ranking, disagreement, clearing, face preference, source key
+  migration and destination collision handling. The menu guards also
+  failed for a single-survivor rejection, missing wiring and an offer
+  on containers. Tests passed after restoring the committed files.
+- [Code review](../review/tv-browse-crop-code.md) identified four
+  issues. The follow-up fixes preserve selection and the entire open
+  list on Info, merge directly listed episodes by type and provider,
+  preserve a server filter via the heading links, and keep native paging
+  and errors with one parent. The [index](../review/index.md) links
+  the regression proofs and independent review results.
+
+## Local verification on Windows
+
+2026-12-14, through code commit 71d14cc. The baseline was main at
+8964fc8. These results leave the full verification gate failing.
+
+- Node 26.12.1 and npm 12.2.3 passed the toolchain check. npm ci,
+  production audit and npm run build passed, including the build layout
+  check. Standalone Svelte diagnostics were clear. The server identity,
+  UI foundation and transcoding UI suites passed all 44 tests.
+- With mocked server calls, the mounted season component preserved
+  combined and filtered heading routes. A merged seed selected the
+  re-ranked episode, showed two source icons and both names even on
+  metadata failure. Selecting the next row via Info switched to one
+  name and played the right episode.
+- npm run check failed on the same 66 named tests as the baseline.
+  Before, 902 passed and 71 skipped. After, 908 passed and 73 skipped.
+  Windows path handling, line endings and symlinks affect this suite.
+  The Lua fixture ran separately inside mpv.
+- Both locked Rust compilation checks passed, 1.89.0 and stable.
+  On the unchanged Windows configuration cargo +stable test --locked
+  still exited with 0xc0000139. Running the locked library tests with
+  a test-only Common Controls v6 manifest gave 633 passes, up from 621,
+  and the same two failures in the embedded launch expectation and
+  Windows ACL test. No product manifest changes. Clippy with warnings
+  denied reported five pre-existing unused items, down from six.
+- Cargo audit reported five vulnerabilities in the unchanged lockfile,
+  RUSTSEC-2026-0594 (cookie), 0649, 0650 and 0659 (serde_json) and
+  0592 (url). Dependency upgrades are outside this change.
+- No CI dispatch, Linux Wayland end-to-end run or cross-platform script.
+  No original video, live library, rendered HDR window or hardware
+  decode test. Manual checks remain for the owner's actual servers
+  and clip. On the combined view, an old episode preference may need
+  one explicit Play Version selection under the new copy-based keys.
