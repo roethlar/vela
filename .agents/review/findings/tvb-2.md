@@ -1,7 +1,7 @@
 # tvb-2 — Duplicate episodes on shows with no season level
 
 **Severity**: LOW — affected servers can still list an episode twice despite identical provider IDs.
-**Status**: In progress
+**Status**: Awaiting merge
 **Branch**: fix/tv-browse-crop
 **Commit**: ae539579ef4c4f7e8c191582622c5b5eae31cdfb
 
@@ -43,6 +43,17 @@ No live seasonless server fixture.
 
 [Initial hunt](../tv-browse-crop-code.md), finding 2. Verification pending.
 
+2026-12-14T07:25:14Z. Reviewer: Claude Code 2.1.346 / claude-fable-5-2 / xhigh / frontier.
+8964fc804ce513c95b09e0c71bf92ca2caa72a66..2d015c9ded3f53ce9cb2f46dfafe8486a067b229.
+Accepted. The finding, pinned diffs and complete repair were read.
+The full branch diff was truncated. In a separate detached worktree
+the reviewer excluded direct episodes, saw the direct test fail, then
+restored it to 1/1. No denials. The checkout advanced for tvb-4 during
+the hunt. The reviewed matching function remained unchanged. The other
+four mutations were checked by the coder. The reviewer noted the
+unchanged legacy canonical ID can span types. Copy preferences use
+typed keys.
+
 ## Closeout
 
-Pending implementation and verification, then integration and deletion.
+Accepted on the work branch. Integration and deletion await owner authority.
