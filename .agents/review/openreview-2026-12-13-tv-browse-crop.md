@@ -42,3 +42,17 @@ repository inspection counts.
   position, an explicit statement about temporarily missing copies
   and a distinction between the capture and the slow-start defect.
   The owner's full-picture requirement governs window padding.
+
+- 2026-12-14 06:26:51 UTC. openreview claude (claude-fable-5-2 @ xhigh,
+  competitive) over
+  `8964fc804ce513c95b09e0c71bf92ca2caa72a66..ca075a864f448ef2f9187b85e7df76e16570fad6`:
+  acceptable with changes, about 85%. Claude Code 2.1.346, fable,
+  frontier, inline only. Model from modelUsage, effort from invocation.
+  File reads and pinned diff succeeded, no denials. The approach to
+  restoring season identity and fixing startup stands. Match a saved
+  choice on surviving child membership to preserve a named failure when
+  the preferred source is absent. Accepted. The owner's clarification
+  supersedes all earlier proposals for an aggregate episode view.
+  Only the existing season list is wanted, with icons per episode and
+  the available servers in detail. Keep existing exact geometry under
+  the standing decision. The owner wants only encoded borders removed.

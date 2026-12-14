@@ -8,12 +8,18 @@ requested implementation after at least 90% agreement with Claude Fable
 before implementation. Verification, merge and branch deletion are pending.
 Dispatch results are in the [review record](../review/openreview-2026-12-13-tv-browse-crop.md).
 
+No pending product decisions for this scope. The owner's instruction
+to remove only encoded borders and the existing exact window-size
+decision both stand. Resizing the window to match a stream would be a
+separate change. The owner explicitly requested local checks only.
+The capture's underlying video and Plex XML remain unverified.
+
 1. Combine matching seasons from different servers when browsing a merged
    show. Keep each real copy available through episode playback.
-2. Open the show's episodes from Plex's All episodes card. Only a real
-   selected episode can be played or modified. The report asks for the
-   existing card to work. Scope it to the shows where Plex sends it,
-   including merged shows. No new shortcut on unrelated surfaces.
+2. The owner clarified on 2026-12-14 that the existing season page
+   should show one row per episode, its source icons in the row and
+   the source names in the selected episode's details. Suppress Plex's
+   virtual All episodes row. Do not build another episode list.
 3. Make external Automatic wait for usable playback after buffering or pause.
    Explain which bars Automatic can remove. Preserve the full picture.
    The owner confirmed on 2026-12-13 that only encoded bars should
@@ -56,60 +62,58 @@ to None and GUIDs to an empty list. The children request also omits
   Keep ambiguous siblings independently addressable. Preserve the
   existing override, detail and playback selection rules. Use the same
   merged children path for season browsing and next-episode selection.
-* Use an explicit child namespace for the keys used by ranking, Play
-  Version and automatic playback. Derive it from the child type and a
-  deterministic serialization of sorted (source ID, child key) pairs.
-  These are the same in browse and continuation even though the two
-  callers construct different parent canonical IDs. Do not inherit an
-  unrelated override via a bare provider ID, title or year. A changed
-  set of copies can require reselecting a source. This includes partial
-  results from a temporarily offline or slow server. A missing copy
-  must not make a different item inherit its override. When the same set
-  is back its original choice applies again. Leave saved settings
-  and existing snapshots alone. Legacy child overrides have no safe
-  automatic migration where they could refer to more than one title.
+* Keep the named failure when a preferred server is down. For hierarchy
+  children only, use a typed namespace and a deterministic, unambiguous
+  encoding of sorted (source ID, child key) pairs. Reconcile a saved
+  choice by **membership** of a concrete copy of the same child type,
+  never by requiring equality of the whole set. A still-listed copy can
+  recover a preference for the missing server. An absent preferred copy
+  must reach the existing named error in automatic modes. Never fall
+  through to another server. If differing saved choices overlap, require
+  an explicit source choice instead of picking arbitrarily.
+* Use one matching rule for ranking, automatic playback, replacing and
+  clearing a choice. Retire overlapping choices on an explicit update.
+  Carry merged child identity through a season with one surviving source
+  and into continuation. Source-filtered browsing stays single-source.
+  Ask mode stays one-shot. Preserve existing snapshots and top-level
+  overrides. Do not infer an old child mapping from a generic title/year
+  or bare provider ID that could be shared by unrelated titles. A user
+  may have to choose a source again once for those legacy children.
 
-## 2. All episodes
+## 2. Only real seasons and episodes, with each episode's sources
 
-Hiding the card would remove the reported action. A Plex-only request
-for allLeaves could list its episodes cheaply, but would drop the other
-copies in precisely the merged view in the report. Use the existing
-hierarchy so the same episode has the same copies, preferred source and
-watch behavior in both views. Support direct episode rows on shows
-whose server skips the season level. Do not walk or fetch the marker.
+The [Plex seasons XML example](https://www.plexopedia.com/plex-media-server/api/library/tvshows-seasons/)
+shows the allLeaves shortcut without type or ratingKey. It becomes a
+generic directory with a path for a key. `App.svelte` routes it to item
+detail, where Play fails because `source/plex.rs` requires numeric IDs.
+Keep that validation. The owner wants no separate All episodes view.
 
-The [Plex seasons XML example](https://www.plexopedia.com/plex-media-server/api/library/tvshows-seasons/) shows this shortcut without type or ratingKey. The captured card has a Plex badge. It opens generic item detail and
-Play fails with “no reachable playable copy”. A Plex Directory with
-an allLeaves key and no type or ratingKey becomes a generic directory
-whose key is a path. `App.svelte` sends it to generic detail.
-`source/plex.rs` requires numeric item IDs. Keep that validation.
-
-* At the Plex children boundary recognize the allLeaves route belonging
-  to the requested numeric show, independent of display language. Give
-  the row an explicit non-playable type and an internal identity. Never
-  follow a server-supplied URL. Keep the row in raw page accounting so
-  it cannot truncate or shift the remaining seasons. Exclude it from
-  real child matching and continuation. Render the action as a separate
-  first card above the sequence of real seasons. Show it once per open show
-  even when multiple Plex copies supply it. A regular season, including
-  season zero, remains a season. When a Plex server is down, existing
-  Plex-supplied shortcuts can disappear from a freshly loaded listing.
-* Route that action in `App.svelte` from the current show crumb with its
-  actual key, canonical ID and backings. Keep it out of item detail,
-  Play, watched-state and playlist menus. Reuse `SeasonDetail.svelte`
-  in a distinct all-episodes mode. Leave ordinary season navigation
-  and single-episode fallback alone.
-* Page the show's real seasons and each season's real episodes through
-  `get_children` using that parent's own metadata. This keeps the
-  source filter, merged copies and version choices and avoids a second
-  server-specific episode aggregator. Traverse in season order, one
-  parent at a time, publishing episodes progressively. Respect page
-  counts, stop on non-advancing pages, discard late results after
-  navigation and show partial failures even when some episodes loaded.
-  Distinguish repeated episode numbers with season and episode labels.
-  Show a clear empty state. Select the first episode and route actions
-  through the actual selection. Preserve the show breadcrumb, links
-  to real seasons, and Back to the original grid.
+* Request `excludeAllLeaves=1` on Plex children. If the server ignores
+  it, recognize the virtual Directory structurally by the allLeaves
+  route for the requested numeric show, independent of display language.
+  Never follow a server-supplied path. Preserve real season zero and
+  real episodes, including shows without a season level.
+* Keep all raw rows until the raw page length and next offset are known.
+  Filter the shortcut before merging, sorting and presenting pages.
+  In the single Plex show path materialize the season list with
+  `all_children` before slicing the filtered result. This avoids shifting
+  server offsets or reporting an early end when the shortcut fills a
+  page slot. Keep ordinary single-season episode paging unchanged.
+  The virtual row must never reach playback, menus or continuation.
+* In `App.svelte`, pass the existing source name and kind lookups to
+  `SeasonDetail.svelte`. Derive availability from each episode's own
+  distinct backing source IDs, falling back to that row's source for
+  single-source listings. Do not infer availability from the parent,
+  the selected metadata server, or the entire connected server list.
+* Render one existing `ServerLogo` per source on the episode row,
+  with its name and kind available on hover and to assistive technology.
+  Keep distinct servers of the same kind. Display each `ServerName` with
+  its mark in the selected episode's details, including when only one
+  copy exists. Update with selection even if metadata is pending or
+  unavailable. Allow wrapping and keep progress and watched marks legible.
+  Do not display internal keys or claim the listed server is online.
+  Preserve source-specific browsing, Play Version, watch fan-out,
+  navigation and automatic continuation. Never list a missing copy.
 
 ## 3. Encoded bars and window padding
 
@@ -176,7 +180,8 @@ fresh and resumed behavior, and at most one automatic attempt per file.
 A manual crop, including a crop subsequently undone, cancels pending work.
 Clear both waiting and timer state at file boundaries. Preserve the load
 marker and the unmodified upstream script. No repeated detection or
-changes to embedded playback.
+changes to embedded playback. Whether the embedded timer also misses
+a buffering stall is unverified and outside the external-player report.
 
 In `src/lib/Settings.svelte`, replace the promise that Automatic crops
 every video with what happens at playback start. Explain that detection
@@ -187,6 +192,7 @@ failure in the actual player before changing the detector.
 
 ## Verification and closeout
 
+The owner requested local checks only on 2026-12-14. Do not dispatch CI.
 Use the verification entry points in `.agents/repo-guidance.md` for both
 sides of the app. Design guards alongside each implementation, demonstrate
 each failure with the regression present and restore from the fixed commit.
