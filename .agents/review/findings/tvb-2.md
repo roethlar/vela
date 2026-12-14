@@ -3,7 +3,7 @@
 **Severity**: LOW — affected servers can still list an episode twice despite identical provider IDs.
 **Status**: In progress
 **Branch**: fix/tv-browse-crop
-**Commit**: Pending
+**Commit**: ae539579ef4c4f7e8c191582622c5b5eae31cdfb
 
 ## Evidence
 
@@ -26,6 +26,10 @@ src-tauri/src/commands.rs and this finding record.
 cargo +stable test --locked --lib hierarchy_ passed 9/9 using a test-only
 Common Controls manifest. The direct-episode test covers shared IDs,
 type collisions, conflicts, repeated sources and missing IDs under a show.
+Five separate regressions failed hierarchy_direct_episodes_match_by_typed_provider_only.
+Each removed a safeguard for direct-episode participation, type isolation,
+number matching, repeated sources or provider conflicts. Restored from
+ae53957 after each injection. All nine hierarchy tests passed again.
 
 ## Coder dispute
 
