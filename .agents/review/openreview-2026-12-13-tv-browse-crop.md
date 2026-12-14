@@ -14,3 +14,19 @@ repository inspection counts.
   Both attempts, including the retry after a version and help check,
   failed with unrecognized_model (404). No model resolved, no file or
   command proof, no verdict. Requested the owner's CLI model spelling.
+
+- 2026-12-13 19:49:49 UTC. The owner authorized the literal alias
+  `fable` at xhigh regardless of resolved version (inline, session-only).
+  openreview claude (claude-fable-5-2 @ xhigh, competitive) over
+  `8964fc804ce513c95b09e0c71bf92ca2caa72a66..f50431c7338f1aee6c03112a6335b75a46399244`:
+  changes requested, about 70% agreement. Frontier, Claude Code 2.1.346.
+  Model from modelUsage, effort from the launch flag. File and pinned
+  diff reads succeeded, no denials. No tests requested or run.
+  Goal identified correctly. Agrees on restoring Plex identity and
+  tightening child matching. Requested explicit override keys and live
+  XML evidence, checking remembered geometry and initial buffering,
+  recording the mid-sample limit and deciding whether to hide the Plex
+  card or build an all-source episode list. The plan records the key
+  tradeoff, geometry check and a reproduced HTTP stall. The XML example
+  is public. No owner server was contacted and the owner's exact response
+  remains unverified. The card's scope goes to the owner.
