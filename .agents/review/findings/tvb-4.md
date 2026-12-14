@@ -1,7 +1,7 @@
 # tvb-4 — Single-copy shows lose the server error and page boundary
 
 **Severity**: LOW — a reconnect prompt becomes a generic error, and slow shows can fail before the first page displays.
-**Status**: In progress
+**Status**: Awaiting merge
 **Branch**: fix/tv-browse-crop
 **Commit**: 71d14cc4cf27f6b9a488d028e7905234fb45f264
 
@@ -46,6 +46,17 @@ No live server session.
 
 [Choice hunt](../tv-browse-crop-code.md), finding 2. Verification pending.
 
+2026-12-14T07:33:26Z. Reviewer: Claude Code 2.1.346 / claude-fable-5-2 / xhigh / frontier.
+8964fc804ce513c95b09e0c71bf92ca2caa72a66..f9f08fce4af8efb04d2aa248f78cccc92177cbef.
+Accepted. Finding read and pinned branch diff succeeded. The branch
+diff was truncated so the reviewer used the full repair diff and
+repository reads. No denials. In its own detached worktree the reviewer
+restored the prior routing condition and saw the single-copy test fail.
+After restoration 1/1 passed and the tree was removed cleanly. The
+other six regressions were injected by the coder. A removed server
+uses the existing single-source unknown-source error.
+
+
 ## Closeout
 
-Pending implementation and verification, then integration and deletion.
+Accepted on the work branch. Integration and deletion await owner authority.
