@@ -9,6 +9,10 @@ Machine-specific facts (host paths, tool quirks, the E2E venue) live in
 
 ## Now
 
+- 2026-12-14. The owner approved [repairing the local Windows
+  checks](plans/windows-local-checks.md) on the TV branch, including
+  dependency advisories. Keep existing coverage and local checks only.
+
 - 2026-12-14. TV browsing and external mpv startup fixes are implemented
   on `fix/tv-browse-crop` from main `8964fc8`. See the [plan and local
   checks](plans/tv-browse-crop.md) and [review index](review/index.md).
