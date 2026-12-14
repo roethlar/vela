@@ -3,7 +3,7 @@
 **Severity**: LOW — a reconnect prompt becomes a generic error, and slow shows can fail before the first page displays.
 **Status**: In progress
 **Branch**: fix/tv-browse-crop
-**Commit**: Pending
+**Commit**: 71d14cc4cf27f6b9a488d028e7905234fb45f264
 
 ## Evidence
 
@@ -28,6 +28,11 @@ cargo +stable test --locked --lib hierarchy_ passed 10/10 with a
 test-only Common Controls manifest. Fake sources exercised the command
 implementation for an offline server, a surviving parent with a stale
 face key, an offset within an unsorted list, and a source-filtered page.
+Seven separate changes failed the single-copy test at 71d14cc. They
+restored the all-pages path, routed the stale key, changed offset or
+size, dropped backing or canonical ID, or marked a filtered page merged.
+After each restore from the committed pin, the hierarchy suite returned
+to 10/10 on the final run.
 
 ## Coder dispute
 

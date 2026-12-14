@@ -3,7 +3,7 @@
 **Severity**: MEDIUM — a saved choice can prevent playback on the server explicitly opened or overwrite another choice.
 **Status**: In progress
 **Branch**: fix/tv-browse-crop
-**Commit**: Pending
+**Commit**: e99adfb00e0e074f5b1b9af3011ddc41692f2bab
 
 ## Evidence
 
@@ -26,6 +26,9 @@ src/lib/SeasonDetail.svelte, tests/ui-foundation.test.mjs and this record.
 
 node --test tests/ui-foundation.test.mjs passed 13/13. Exercise both
 heading links with and without merged identity. Svelte diagnostics passed.
+Individually forcing merged or unmerged identity, treating either parent
+depth as universal and allowing a redundant link each failed the heading
+test. After restoring from e99adfb all 13 tests passed.
 
 ## Coder dispute
 
