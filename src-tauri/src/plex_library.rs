@@ -106,6 +106,7 @@ impl From<PlexDir> for PlexVideo {
             (None, Vec::new())
         };
         PlexVideo {
+            is_directory: true,
             key: d.key.clone(),
             rating_key: d.rating_key.unwrap_or(d.key),
             title: d.title,
@@ -170,6 +171,9 @@ pub struct LibrarySection {
 #[derive(Debug, Deserialize, Clone, Default)]
 #[allow(dead_code)] // deserialized Plex XML fields; not all are read in code
 pub struct PlexVideo {
+    // The XML element is authoritative even when a Directory omits @type.
+    #[serde(skip)]
+    pub(crate) is_directory: bool,
     #[serde(rename = "@key")]
     pub key: String,
     #[serde(rename = "@ratingKey")]
@@ -1586,11 +1590,86 @@ impl PlexLibrary {
         start: usize,
         size: usize,
     ) -> Result<Vec<PlexVideo>, Box<dyn std::error::Error>> {
+        if size == 0 {
+            return Ok(Vec::new());
+        }
+        let requested = self
+            .raw_children(parent_rating_key, type_filter, start, size)
+            .await?;
+        // A season's episodes use ordinary Plex offsets. A show can also
+        // have episodes directly, so require the season and show ancestry.
+        if requested.iter().all(|row| {
+            !row.is_directory
+                && row.media_type.as_deref() == Some("episode")
+                && row.parent_rating_key.as_deref() == Some(parent_rating_key)
+                && row.grandparent_rating_key.is_some()
+        }) {
+            return Ok(requested);
+        }
+
+        // Older servers can ignore excludeAllLeaves. Logical offsets then
+        // differ from raw offsets on every later page. Walk the show prefix
+        // up to the requested slice, reusing the page already in hand.
+        let shortcut = format!("/library/metadata/{parent_rating_key}/allLeaves");
+        let mut requested = Some(requested);
+        let mut seen = std::collections::HashSet::new();
+        let mut offset = 0;
+        let mut skip = start;
+        let mut items = Vec::new();
+        loop {
+            let page = match requested.take_if(|_| offset == start) {
+                Some(page) => page,
+                None => {
+                    self.raw_children(parent_rating_key, type_filter, offset, size)
+                        .await?
+                }
+            };
+            let count = page.len();
+            if count == 0 {
+                break;
+            }
+            let signature = (
+                count,
+                page[0].rating_key.clone(),
+                page[count - 1].rating_key.clone(),
+            );
+            if !seen.insert(signature) {
+                return Err("Plex did not advance child pagination".into());
+            }
+            for row in page {
+                if row.is_directory && row.key.split('?').next() == Some(shortcut.as_str()) {
+                    continue;
+                }
+                if skip > 0 {
+                    skip -= 1;
+                } else {
+                    items.push(row);
+                    if items.len() == size {
+                        return Ok(items);
+                    }
+                }
+            }
+            if count < size {
+                break;
+            }
+            offset += count;
+        }
+        Ok(items)
+    }
+
+    async fn raw_children(
+        &self,
+        parent_rating_key: &str,
+        type_filter: Option<&str>,
+        start: usize,
+        size: usize,
+    ) -> Result<Vec<PlexVideo>, Box<dyn std::error::Error>> {
         let base = self.server_base().ok_or("No server selected")?;
         let base_url = format!("{base}/library/metadata/{parent_rating_key}/children");
 
         let mut params = vec![
             ("includeGuids".to_string(), "1".to_string()),
+            ("excludeAllLeaves".to_string(), "1".to_string()),
             ("X-Plex-Container-Start".to_string(), start.to_string()),
             ("X-Plex-Container-Size".to_string(), size.to_string()),
         ];
@@ -2031,6 +2110,7 @@ fn playlists_from_xml(body: &str) -> Result<Vec<PlexPlaylist>, String> {
 
 fn video_from_attrs(e: &quick_xml::events::BytesStart) -> PlexVideo {
     let mut v = PlexVideo {
+        is_directory: false,
         key: String::new(),
         rating_key: String::new(),
         title: String::new(),
@@ -3164,6 +3244,109 @@ mod tests {
         let url = captured_request_url(&request.await.unwrap());
         assert_eq!(url.path(), "/library/metadata/42/children");
         remove_single_pair(&mut owned_query_pairs(&url), "includeGuids", "1");
+    }
+
+    // A server that ignores excludeAllLeaves but honors raw offsets.
+    async fn plex_show(rows: Vec<&'static str>) -> PlexLibrary {
+        use tokio::io::AsyncBufReadExt;
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        tokio::spawn(async move {
+            while let Ok((mut stream, _)) = listener.accept().await {
+                let mut reader = tokio::io::BufReader::new(&mut stream);
+                let mut request = String::new();
+                while !request.ends_with("\r\n\r\n") {
+                    assert_ne!(reader.read_line(&mut request).await.unwrap(), 0);
+                }
+                let url = captured_request_url(&request);
+                assert_eq!(url.path(), "/library/metadata/42/children");
+                let number = |name: &str| {
+                    url.query_pairs()
+                        .find(|(key, _)| key == name)
+                        .unwrap()
+                        .1
+                        .parse::<usize>()
+                        .unwrap()
+                };
+                let body = rows
+                    .iter()
+                    .skip(number("X-Plex-Container-Start"))
+                    .take(number("X-Plex-Container-Size"))
+                    .copied()
+                    .collect::<String>();
+                let xml = format!("<MediaContainer>{body}</MediaContainer>");
+                stream
+                    .write_all(&decision_http_response("200 OK", &xml))
+                    .await
+                    .unwrap();
+            }
+        });
+        artwork_library(port)
+    }
+
+    const ALL_LEAVES: &str =
+        r#"<Directory key="/library/metadata/42/allLeaves" title="Alle Folgen"/>"#;
+    const SPECIALS: &str =
+        r#"<Directory key="10" type="season" index="0" title="All episodes"/>"#;
+
+    #[tokio::test]
+    async fn plex_show_paging_skips_only_its_shortcut_and_keeps_logical_offsets() {
+        let lib = plex_show(vec![
+            ALL_LEAVES,
+            SPECIALS,
+            r#"<Directory key="11" type="season" index="1" title="One"/>"#,
+            r#"<Directory key="12" type="season" index="2" title="Two"/>"#,
+            r#"<Directory key="13" type="season" index="3" title="Three"/>"#,
+        ])
+        .await;
+        for (start, expected) in [(0, vec!["10", "11"]), (2, vec!["12", "13"]), (4, vec![])] {
+            let page = lib.fetch_children("42", None, start, 2).await.unwrap();
+            assert_eq!(
+                page.iter().map(|row| row.rating_key.as_str()).collect::<Vec<_>>(),
+                expected,
+                "logical offset {start}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn plex_shortcut_is_bound_to_the_requested_parent_and_directory_element() {
+        let lib = plex_show(vec![
+            r#"<Directory key="/library/metadata/42/allLeaves?x=1" title="Alle Folgen"/>"#,
+            r#"<Directory key="/library/metadata/43/allLeaves" ratingKey="20" title="Other"/>"#,
+            r#"<Video key="/library/metadata/42/allLeaves" ratingKey="21" type="episode" title="All episodes"/>"#,
+        ])
+        .await;
+        let page = lib.fetch_children("42", None, 0, 10).await.unwrap();
+        assert_eq!(
+            page.iter().map(|row| row.rating_key.as_str()).collect::<Vec<_>>(),
+            ["20", "21"]
+        );
+    }
+
+    #[tokio::test]
+    async fn plex_show_rejects_repeated_raw_pages() {
+        let lib = plex_show(vec![ALL_LEAVES, SPECIALS, ALL_LEAVES, SPECIALS]).await;
+        let err = lib.fetch_children("42", None, 0, 2).await.unwrap_err();
+        assert!(err.to_string().contains("did not advance"));
+    }
+
+    #[tokio::test]
+    async fn plex_episode_pages_keep_the_requested_offset_and_exclude_shortcuts() {
+        let (port, request) = artwork_server(decision_http_response(
+            "200 OK",
+            r#"<MediaContainer><Video key="22" ratingKey="22" type="episode" title="All episodes"
+                parentRatingKey="42" grandparentRatingKey="5"/></MediaContainer>"#,
+        ))
+        .await;
+        let lib = artwork_library(port);
+        let page = lib.fetch_children("42", None, 60, 20).await.unwrap();
+        assert_eq!(page[0].rating_key, "22");
+        let url = captured_request_url(&request.await.unwrap());
+        let mut query = owned_query_pairs(&url);
+        remove_single_pair(&mut query, "excludeAllLeaves", "1");
+        remove_single_pair(&mut query, "X-Plex-Container-Start", "60");
+        remove_single_pair(&mut query, "X-Plex-Container-Size", "20");
     }
 
     #[test]

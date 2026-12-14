@@ -237,3 +237,12 @@ Follow `.agents/playbooks/git.md` for integration and cleanup.
   Resumed, full-frame and letterboxed clips behaved as expected.
   The Lua fixture passed inside mpv. No standalone LuaJIT or Lua 5.2.
   The original episode and a hardware-backed window remain unverified.
+- 2026-12-14. Hide the Plex shortcut at the adapter. Request exclusion
+  and page by real seasons if a server ignores the request. The four
+  focused shortcut and paging tests passed, 83/83 for `plex_`.
+  Individually removing the GUID request, season number and IDs failed
+  the expected tests. All seven hierarchy tests passed after six red
+  injections covering fallback, conflict, both parent keys, grouping
+  and same-source ambiguity. The six episode UI mutations (deduplication,
+  backing, fallback, row, selection and labeling) each failed the right
+  guard. Restored server identity suite 15/15.
