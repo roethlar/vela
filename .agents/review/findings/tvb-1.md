@@ -1,7 +1,7 @@
 # tvb-1 — Info loses the merged season
 
 **Severity**: MEDIUM — a routine context menu action can replace every sibling and source choice with one row.
-**Status**: In progress
+**Status**: Awaiting merge
 **Branch**: fix/tv-browse-crop
 **Commit**: 680868b0c221d65c040294fc7cf3b7af4ef409f2
 
@@ -56,6 +56,15 @@ The reviewer also identified a selection race on long lists. Preserve
 a new selection when the initial episode appears on a later page.
 From outside the season only parents known via the seed can be listed.
 
+2026-12-14T07:21:18Z. Reviewer: Claude Code 2.1.346 / claude-fable-5-2 / xhigh / frontier.
+8964fc804ce513c95b09e0c71bf92ca2caa72a66..b7e67edc74b1c2743c30ba1e3eab68b8ff0363b0.
+Fresh session accepted the fix including the race guard. Finding read,
+pinned diff and complete repair diff succeeded, with no denials. The
+full-branch output was truncated. Detached proof failed both Info tests
+and the updated request-shape check against 758ee46, restored to 12/12
+at the pin and cleaned up. The separate coder injection removing the
+selection check also failed on the second page, then passed restored.
+
 ## Closeout
 
-Pending implementation and verification, then integration and deletion.
+Accepted on the work branch. Integration and deletion await owner authority.
